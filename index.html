@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>聖誕交換禮物 V3｜連線測試</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#10251f;color:#f7f3e9;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;padding:24px}
+main{max-width:680px;margin:6vh auto;background:#19382e;border:1px solid #426454;border-radius:20px;padding:28px}
+h1{font-size:26px;margin:0 0 8px}.muted{color:#c0d2c6;line-height:1.6}
+button{background:#d8b76a;color:#1d281f;border:0;border-radius:12px;padding:14px 20px;font-size:16px;font-weight:700;cursor:pointer;margin-top:18px}
+button:disabled{opacity:.5;cursor:wait}.status{margin-top:20px;padding:14px;border-radius:12px;background:#10251f;white-space:pre-wrap;line-height:1.6}
+.code{font-size:26px;letter-spacing:4px;font-weight:800;color:#f0d58d}.small{font-size:13px;color:#c0d2c6}
+</style>
+<script src="./config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<main>
+<h1>🎄 聖誕交換禮物大作戰</h1>
+<p class="muted">V3 多人版｜Supabase 連線測試</p>
+<p class="muted">此頁會呼叫 V3 資料庫的「建立房間」功能。成功後會產生一個測試房間代碼，確認網站能連上你的 Supabase 專案。</p>
+<button id="test">測試連線並建立測試房間</button>
+<div id="status" class="status">尚未測試。請按上方按鈕。</div>
+<p class="small">注意：這是連線測試頁，不是完整遊戲。請勿把 Secret key 或 service_role key 放進 config.js。</p>
+</main>
+<script>
+const statusEl=document.getElementById('status');
+const button=document.getElementById('test');
+button.addEventListener('click', async()=>{
+  button.disabled=true;
+  statusEl.textContent='正在連線 Supabase…';
+  try{
+    if(!window.SUPABASE_CONFIG?.url || !window.SUPABASE_CONFIG?.publishableKey) throw new Error('找不到 config.js 設定');
+    if(!window.supabase?.createClient) throw new Error('Supabase JS 載入失敗，請確認網路連線');
+    const client=window.supabase.createClient(window.SUPABASE_CONFIG.url,window.SUPABASE_CONFIG.publishableKey);
+    const {data,error}=await client.rpc('v3_create_room');
+    if(error) throw error;
+    if(!data?.room_code || !data?.host_token) throw new Error('資料庫回傳格式不正確');
+    sessionStorage.setItem('v3_test_room_code',data.room_code);
+    sessionStorage.setItem('v3_test_host_token',data.host_token);
+    statusEl.innerHTML='連線成功！<br>測試房間代碼：<div class="code"></div><br>資料庫已成功建立房間。<br><span class="small">此為測試房間，正式遊戲版會重新設計主持人登入與房間管理流程。</span>';
+    statusEl.querySelector('.code').textContent=data.room_code;
+  }catch(e){
+    statusEl.textContent='連線或資料庫呼叫失敗：\\n'+(e.message||String(e))+'\\n\\n請截圖這段錯誤訊息傳給 ChatGPT。';
+  }finally{button.disabled=false;}
+});
+</script>
+</body>
+</html>
