@@ -10,7 +10,11 @@
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(circle at 80% 0,#244b3b 0,var(--bg) 42%);color:var(--cream);font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;min-height:100vh;padding:20px}
 main{max-width:1040px;margin:0 auto}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.music-card{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:linear-gradient(145deg,#214638,#162f27);border:1px solid #55745f;border-radius:15px;padding:13px 16px;margin:0 0 18px;box-shadow:0 8px 24px #0002}
+.music-copy{display:flex;flex-direction:column;gap:3px;min-width:160px}.music-copy strong{color:#f0d58d;font-size:15px}.music-copy small{color:var(--muted);font-size:12px}
+.music-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.music-actions button{margin:0}.music-volume-wrap{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}.music-actions input[type=range]{width:112px;padding:0;margin:0;accent-color:#d8b76a;cursor:pointer}
+@media(max-width:520px){.music-card{align-items:flex-start}.music-actions{width:100%;justify-content:space-between}.music-actions input[type=range]{width:130px}}
 h1{font-size:clamp(24px,4vw,36px);margin:0}
 h2{font-size:20px;margin:0 0 14px}
 .sub,.small{color:var(--muted);line-height:1.6}
@@ -126,6 +130,20 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div><h1>🎄 聖誕交換禮物大作戰</h1><p class="sub">V3 多人交換版｜最多 19 位玩家</p></div>
   <span class="pill" id="connection">尚未連線</span>
 </header>
+
+<section class="music-card" aria-label="聖誕派對音樂控制">
+  <div class="music-copy">
+    <strong>🎶 聖誕派對音樂</strong>
+    <small id="musicStatus">歡樂派對風｜音樂目前關閉</small>
+  </div>
+  <div class="music-actions">
+    <button type="button" class="secondary" id="musicToggle">▶ 播放音樂</button>
+    <label class="music-volume-wrap" for="musicVolume">音量
+      <input type="range" id="musicVolume" min="0" max="100" step="1" value="30" aria-label="背景音樂音量">
+      <span id="musicVolumeLabel">30%</span>
+    </label>
+  </div>
+</section>
 
 <section class="card" id="home">
   <h2>開始使用</h2>
@@ -294,7 +312,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,giftAnimationFrame:null,firstDrawCelebrationShown:false,mainDiceAnimating:false};
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,giftAnimationFrame:null,firstDrawCelebrationShown:false,mainDiceAnimating:false,audioContext:null,musicGain:null,musicTimer:null,musicEnabled:false,musicNextTime:0,musicStep:0,musicNoiseBuffer:null,musicVolume:.30};
   const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
   const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
   function showFirstDrawCelebration(player){
@@ -319,6 +337,178 @@ button:disabled{opacity:.5;cursor:not-allowed}
     window.setTimeout(()=>show('firstDrawCelebration',false),5200);
   }
   $('closeFirstDrawCelebration').addEventListener('click',()=>show('firstDrawCelebration',false));
+
+  // Original synthesized holiday party loop; no external music file or copyrighted recording.
+  function ensureMusicEngine(){
+    if(state.audioContext)return state.audioContext;
+    const AudioCtor=window.AudioContext||window.webkitAudioContext;
+    if(!AudioCtor)throw new Error('此瀏覽器不支援 Web Audio，請改用較新的 Chrome、Safari 或 Edge。');
+    const ctx=new AudioCtor();
+    const master=ctx.createGain();
+    master.gain.value=0.0001;
+    master.connect(ctx.destination);
+    const noise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.2),ctx.sampleRate);
+    const data=noise.getChannelData(0);
+    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1;
+    state.audioContext=ctx;
+    state.musicGain=master;
+    state.musicNoiseBuffer=noise;
+    return ctx;
+  }
+  function midiFrequency(note){
+    return 440*Math.pow(2,(note-69)/12);
+  }
+  function playMusicTone(note,when,duration,volume,wave='sine',detune=0){
+    const ctx=state.audioContext;
+    const oscillator=ctx.createOscillator();
+    const envelope=ctx.createGain();
+    oscillator.type=wave;
+    oscillator.frequency.setValueAtTime(midiFrequency(note),when);
+    oscillator.detune.setValueAtTime(detune,when);
+    envelope.gain.setValueAtTime(.0001,when);
+    envelope.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),when+.025);
+    envelope.gain.setTargetAtTime(.0001,when+Math.max(.04,duration*.55),Math.max(.05,duration*.18));
+    oscillator.connect(envelope);
+    envelope.connect(state.musicGain);
+    oscillator.start(when);
+    oscillator.stop(when+duration+.25);
+  }
+  function playMusicNoise(when,duration,volume,frequency,type='highpass'){
+    const ctx=state.audioContext;
+    const source=ctx.createBufferSource();
+    const filter=ctx.createBiquadFilter();
+    const envelope=ctx.createGain();
+    source.buffer=state.musicNoiseBuffer;
+    filter.type=type;
+    filter.frequency.setValueAtTime(frequency,when);
+    envelope.gain.setValueAtTime(.0001,when);
+    envelope.gain.exponentialRampToValueAtTime(Math.max(.0002,volume),when+.006);
+    envelope.gain.exponentialRampToValueAtTime(.0001,when+duration);
+    source.connect(filter);
+    filter.connect(envelope);
+    envelope.connect(state.musicGain);
+    source.start(when);
+    source.stop(when+duration+.02);
+  }
+  function playMusicKick(when){
+    const ctx=state.audioContext;
+    const oscillator=ctx.createOscillator();
+    const envelope=ctx.createGain();
+    oscillator.type='sine';
+    oscillator.frequency.setValueAtTime(125,when);
+    oscillator.frequency.exponentialRampToValueAtTime(48,when+.16);
+    envelope.gain.setValueAtTime(.0001,when);
+    envelope.gain.exponentialRampToValueAtTime(.20,when+.008);
+    envelope.gain.exponentialRampToValueAtTime(.0001,when+.19);
+    oscillator.connect(envelope);
+    envelope.connect(state.musicGain);
+    oscillator.start(when);
+    oscillator.stop(when+.21);
+  }
+  function playMusicBell(note,when){
+    // Bright bell-like note with several short harmonic partials.
+    playMusicTone(note,when,.48,.105,'sine');
+    playMusicTone(note+12,when,.31,.026,'sine',3);
+    playMusicTone(note+19,when,.24,.012,'sine',-2);
+  }
+  const partyChords=[
+    {bass:38,notes:[62,66,69,74]},
+    {bass:33,notes:[57,61,64,69]},
+    {bass:35,notes:[59,62,66,71]},
+    {bass:31,notes:[55,59,62,67]}
+  ];
+  const partyMelody=[
+    74,null,78,81,78,null,74,null,
+    76,null,78,81,83,null,81,null,
+    78,null,81,86,83,null,81,78,
+    79,null,76,74,76,null,74,null
+  ];
+  function schedulePartyStep(){
+    const ctx=state.audioContext;
+    const step=state.musicStep%32;
+    const bar=Math.floor(step/8);
+    const beatTime=60/118/2;
+    const at=state.musicNextTime;
+    if(step%8===0){
+      const chord=partyChords[bar];
+      chord.notes.forEach(note=>playMusicTone(note,at,1.72,.018,'triangle'));
+      playMusicTone(chord.bass,at,.38,.105,'triangle');
+    }
+    if(step%8===4){
+      playMusicTone(partyChords[bar].bass+7,at,.26,.065,'triangle');
+      playMusicKick(at);
+    }else if(step%8===0){
+      playMusicKick(at);
+    }
+    if(step%8===2||step%8===6){
+      playMusicNoise(at,.12,.045,1800,'bandpass');
+    }
+    if(step%2===0){
+      playMusicNoise(at,.045,.022,7200,'highpass');
+    }
+    const melodyNote=partyMelody[step];
+    if(melodyNote!==null&&melodyNote!==undefined)playMusicBell(melodyNote,at);
+    state.musicNextTime+=beatTime;
+    state.musicStep++;
+  }
+  function runPartyScheduler(){
+    if(!state.musicEnabled||!state.audioContext)return;
+    const horizon=state.audioContext.currentTime+.16;
+    while(state.musicNextTime<horizon)schedulePartyStep();
+  }
+  async function togglePartyMusic(){
+    const button=$('musicToggle');
+    const status=$('musicStatus');
+    try{
+      const ctx=ensureMusicEngine();
+      await ctx.resume();
+      if(state.musicEnabled){
+        state.musicEnabled=false;
+        if(state.musicTimer)window.clearInterval(state.musicTimer);
+        state.musicTimer=null;
+        state.musicGain.gain.cancelScheduledValues(ctx.currentTime);
+        state.musicGain.gain.setTargetAtTime(.0001,ctx.currentTime,.09);
+        button.textContent='▶ 播放音樂';
+        status.textContent='歡樂派對風｜音樂目前關閉';
+      }else{
+        state.musicEnabled=true;
+        state.musicStep=0;
+        state.musicNextTime=ctx.currentTime+.08;
+        const volume=Number($('musicVolume').value)/100*.34;
+        state.musicVolume=volume;
+        state.musicGain.gain.cancelScheduledValues(ctx.currentTime);
+        state.musicGain.gain.setTargetAtTime(Math.max(.0001,volume),ctx.currentTime,.12);
+        runPartyScheduler();
+        state.musicTimer=window.setInterval(runPartyScheduler,40);
+        button.textContent='Ⅱ 暫停音樂';
+        status.textContent='歡樂派對風｜原創循環演奏中';
+      }
+    }catch(error){
+      status.textContent='音樂無法播放：'+error.message;
+    }
+  }
+  $('musicToggle').addEventListener('click',togglePartyMusic);
+  $('musicVolume').addEventListener('input',()=>{
+    const percent=Number($('musicVolume').value);
+    $('musicVolumeLabel').textContent=percent+'%';
+    state.musicVolume=percent/100*.34;
+    try{
+      localStorage.setItem('gift_v3_music_volume',String(percent));
+    }catch(_){}
+    if(state.musicGain&&state.musicEnabled){
+      const ctx=state.audioContext;
+      state.musicGain.gain.setTargetAtTime(Math.max(.0001,state.musicVolume),ctx.currentTime,.045);
+    }
+  });
+  try{
+    const savedVolume=localStorage.getItem('gift_v3_music_volume');
+    if(savedVolume!==null){
+      const value=Math.max(0,Math.min(100,Number(savedVolume)||0));
+      $('musicVolume').value=value;
+      $('musicVolumeLabel').textContent=value+'%';
+      state.musicVolume=value/100*.34;
+    }
+  }catch(_){}
 
   function animateDie(element,duration=3000){
     return new Promise(resolve=>{
