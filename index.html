@@ -109,6 +109,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .history-list{display:grid;gap:7px;margin-top:10px;max-height:230px;overflow:auto}
 .history-item{background:#10251f;border:1px solid #355744;border-radius:9px;padding:9px;font-size:13px;color:var(--muted)}
 .celebration-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 35%,#315f48ed,#07150ff2 72%);overflow:hidden;animation:celebrationFade .35s ease-out}
+.event-celebration-overlay{z-index:1100;background:radial-gradient(circle at 50% 35%,#6b5126ee,#07150ff5 72%)}
+.event-celebration-card{width:min(580px,94vw);padding:30px 22px}
+.event-result-pair{font-size:clamp(25px,6vw,42px);font-weight:950;color:#fff;line-height:1.3;margin:18px 0;text-shadow:0 3px 16px #0009;overflow-wrap:anywhere}
+.event-result-note{font-size:clamp(15px,3.8vw,19px);line-height:1.65;color:#f7f3e9;margin:12px auto;max-width:470px}
 .celebration-overlay.hidden{display:none!important}
 .celebration-card{position:relative;z-index:2;width:min(520px,94vw);padding:34px 24px;text-align:center;border:1px solid #d8b76a;border-radius:24px;background:linear-gradient(145deg,#214638,#10251f);box-shadow:0 20px 70px #0009;animation:celebrationPop .75s cubic-bezier(.18,.85,.25,1.2)}
 .celebration-kicker{font-size:42px;letter-spacing:8px;animation:celebrationGlow 1.5s ease-in-out infinite alternate}
@@ -331,6 +335,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <button type="button" id="closeFirstDrawCelebration">開始遊戲</button>
   </div>
 </div>
+<div id="eventResultCelebration" class="celebration-overlay event-celebration-overlay hidden" role="dialog" aria-modal="true" aria-live="assertive" aria-label="本次交換事件結果">
+  <div class="celebration-card event-celebration-card">
+    <div class="celebration-kicker" id="eventResultKicker">🎲 ✨ 🎁</div>
+    <h2 id="eventResultTitle">事件結果已確認！</h2>
+    <div id="eventResultPair" class="event-result-pair"></div>
+    <div id="eventResultNote" class="event-result-note"></div>
+    <div class="celebration-sub" style="margin-top:10px">本次事件已經主持人核准，禮物持有狀態已更新。</div>
+    <button type="button" id="closeEventResultCelebration">我知道了，繼續遊戲</button>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -360,6 +374,62 @@ button:disabled{opacity:.5;cursor:not-allowed}
     window.setTimeout(()=>show('firstDrawCelebration',false),5200);
   }
   $('closeFirstDrawCelebration').addEventListener('click',()=>show('firstDrawCelebration',false));
+
+  function showEventResultCelebration(event,players){
+    if(!event)return;
+    const eventType=Number(event.event_type||0);
+    const playerById=new Map((players||[]).map(player=>[String(player.id),player]));
+    const actorPlayer=playerById.get(String(event.actor_player_id||''));
+    const actorName=event.actor_display_id||actorPlayer?.display_id||'本回合玩家';
+    const targetIds=Array.isArray(event.target_player_ids)
+      ?event.target_player_ids.map(String)
+      :(event.target_players||[]).map(player=>String(player.id||''));
+    const targets=(event.target_players||[]).length
+      ?event.target_players
+      :targetIds.map(id=>playerById.get(id)).filter(Boolean);
+    const playerLabel=(player,fallback='其他玩家')=>player
+      ?player.display_id+'（'+(player.selected_number??'?')+' 號）'
+      :fallback;
+    const actorLabel=actorPlayer?playerLabel(actorPlayer):actorName;
+    const dice=eventType>=1&&eventType<=6?eventType:0;
+    $('eventResultKicker').textContent='🎲 '+(diceFaces[dice]||'🎲')+' '+(dice?dice+' 點':'')+' ✨ 🎁';
+    $('eventResultTitle').textContent='事件結果已確認！';
+
+    if(eventType===4){
+      $('eventResultPair').textContent='🎁 全場禮物大風吹！';
+      $('eventResultNote').textContent='所有禮物已統一往左移動 3 個座位，共 '+(players||[]).length+' 位玩家受到影響。';
+    }else if(eventType===6){
+      const first=targets[0],second=targets[1];
+      $('eventResultPair').textContent=playerLabel(first)+'  ⇄  '+playerLabel(second);
+      $('eventResultNote').textContent='兩位玩家已完成禮物交換，接著請兩人各自使用手機猜拳；猜拳輸家取得下一回合，平手重新猜拳。';
+    }else{
+      const target=targets[0];
+      $('eventResultPair').textContent=actorLabel+'  ⇄  '+playerLabel(target);
+      const eventText={
+        1:'左鄰交換：兩人的禮物已互相交換。',
+        2:'右鄰交換：兩人的禮物已互相交換。',
+        3:'指定交換：兩人的禮物已互相交換。',
+        5:'聖誕盲盒：抽中對象，兩人的禮物已互相交換。'
+      };
+      $('eventResultNote').textContent=eventText[eventType]||'雙方禮物已互相交換。';
+    }
+
+    const overlay=$('eventResultCelebration');
+    overlay.querySelectorAll('.celebration-particle').forEach(el=>el.remove());
+    const symbols=['🎁','❄️','✨','⭐','🎄','🔔','🦌'];
+    for(let i=0;i<30;i++){
+      const particle=document.createElement('span');
+      particle.className='celebration-particle';
+      particle.textContent=symbols[i%symbols.length];
+      particle.style.setProperty('--fall-x',(Math.random()*100)+'%');
+      particle.style.setProperty('--fall-delay',(Math.random()*.8)+'s');
+      particle.style.setProperty('--fall-duration',(2.4+Math.random()*1.5)+'s');
+      particle.style.setProperty('--fall-drift',((Math.random()-.5)*190)+'px');
+      overlay.appendChild(particle);
+    }
+    show('eventResultCelebration',true);
+  }
+  $('closeEventResultCelebration').addEventListener('click',()=>show('eventResultCelebration',false));
 
   // Original synthesized holiday party loop; no external music file or copyrighted recording.
   function ensureMusicEngine(){
@@ -977,6 +1047,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     }else if(latestCompleted&&latestCompleted.id!==state.lastVisualEventId){
       state.lastVisualEventId=latestCompleted.id;
       state.visualEvent=latestCompleted;
+      showEventResultCelebration(latestCompleted,players);
     }
 
     const mapSignature=JSON.stringify({
