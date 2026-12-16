@@ -1132,7 +1132,9 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
 
     show('hostRpsStatus',state.role==='host'&&rpsInProgress);
     $('hostRpsText').textContent=rpsInProgress
-      ?rpsParticipants.map(p=>p.display_id+'：'+(p.has_submitted?'已出拳':'尚未出拳')).join('｜')+'。出拳內容不會顯示給其他人。'
+      ?(pendingRps?.stage==='loser_decision'
+        ?'猜拳完成：'+(pendingRps.winner_display_id||'勝方')+' 獲勝；等待 '+(pendingRps.loser_display_id||'猜拳輸家')+' 決定是否交換禮物。'
+        :rpsParticipants.map(p=>p.display_id+'：'+(p.has_submitted?'已出拳':'尚未出拳')).join('｜')+'。出拳內容不會顯示給其他人。')
       :'';
 
     show('playerGameControls',state.role==='player'&&snapshot.status==='playing');
