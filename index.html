@@ -342,7 +342,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </section>
   <section id="liveGiftBoard" class="stage-card hidden">
     <h2>🪑 座位與即時禮物流向</h2>
-    <p class="stage-note">每個座位旁的 🎁 代表目前持有的禮物。事件核准時，只有本次交換的禮物會沿座位間移動；動畫結束後只顯示最新位置，不保留舊路徑。</p>
+    <p class="stage-note">左側清單會直接顯示每位玩家目前拿著誰的禮物。事件核准時，只有本次交換的禮物會沿座位間移動；動畫結束後只顯示最新位置，不保留舊路徑。</p>
     <div class="gift-board-layout">
       <div>
         <h3>玩家／禮物清單</h3>
@@ -351,7 +351,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <div>
         <h3>座位圖</h3>
         <div class="seat-map-scroll"><svg id="seatMapSvg" viewBox="0 0 1100 900" role="img" aria-label="玩家圍圈座位與禮物流向圖"></svg></div>
-        <div class="seat-map-legend">🎁 代表目前持有的禮物；禮物說明與完整持有人資訊請看左側清單。座位圖依已儲存的現場座位順序排列。</div>
+        <div class="seat-map-legend">🎁 代表玩家目前拿著的禮物；左側清單會標示這份禮物原本屬於誰。座位圖依已儲存的現場座位順序排列。</div>
       </div>
     </div>
   </section>
@@ -1289,7 +1289,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       const title=document.createElement('strong');
       title.textContent='座位 '+(p.seat_order??index+1)+'｜'+p.display_id+'（'+(p.selected_number??'?')+' 號）';
       const holder=document.createElement('small');
-      holder.textContent=gift?'🎁 目前拿著：'+gift.gift_owner_display_id+' 的禮物':'🎁 目前沒有持有禮物';
+      holder.textContent=gift?'🎁 目前拿著 '+gift.gift_owner_display_id+' 的禮物':'🎁 目前沒有拿著其他玩家的禮物';
       item.append(title,holder);
       const descriptions=[p.gift_description_1,p.gift_description_2,p.gift_description_3].map(v=>(v||'').trim()).filter(Boolean);
       if(descriptions.length){
