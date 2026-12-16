@@ -90,6 +90,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .target-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:10px 0}
 .target-option{background:#214638;border:1px solid #52745e;color:var(--cream);margin:0}
 .target-option.chosen{background:var(--gold);color:#1d281f;border-color:var(--gold)}
+.blind-dice-panel{background:#10251f;border:1px solid #8b7650;border-radius:13px;padding:15px;margin:12px 0}
+.blind-dice-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.blind-die{display:grid;place-items:center;min-height:70px;border-radius:12px;background:#294b3b;border:1px solid #d8b76a;color:#f0d58d;font-size:clamp(36px,7vw,52px);line-height:1}
+.blind-die.is-rolling{animation:blindDieTumble 3s cubic-bezier(.2,.7,.18,1)}
+.blind-die:nth-child(2).is-rolling{animation-delay:70ms}.blind-die:nth-child(3).is-rolling{animation-delay:140ms}.blind-die:nth-child(4).is-rolling{animation-delay:210ms}
+@keyframes blindDieTumble{0%{transform:translateY(0) rotate(0) scale(1)}18%{transform:translateY(-14px) rotate(160deg) scale(1.12)}38%{transform:translateY(2px) rotate(370deg) scale(.96)}62%{transform:translateY(-10px) rotate(600deg) scale(1.08)}82%{transform:translateY(1px) rotate(790deg) scale(.98)}100%{transform:translateY(0) rotate(1080deg) scale(1)}}
+.blind-dice-status{min-height:42px;font-size:14px;line-height:1.6;color:var(--muted)}
+@media(max-width:520px){.blind-dice-panel{padding:11px}.blind-die{min-height:59px}}
 .rps-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
 .rps-grid button{margin:0;padding:14px 6px;font-size:16px}
 .history-list{display:grid;gap:7px;margin-top:10px;max-height:230px;overflow:auto}
@@ -253,6 +261,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <div id="targetSelectionPanel" class="hidden">
         <div class="stage-note" id="targetSelectionTitle"></div>
         <div class="stage-note" id="targetValidationMessage"></div>
+        <div id="blindBoxDicePanel" class="blind-dice-panel hidden">
+          <div class="small">🎁 聖誕盲盒：擲出四顆骰子，總點數需為 19 點以下。20～24 點請重新擲骰。</div>
+          <div class="blind-dice-row" aria-label="四顆盲盒骰子">
+            <span class="blind-die" id="blindDie1">🎲</span>
+            <span class="blind-die" id="blindDie2">🎲</span>
+            <span class="blind-die" id="blindDie3">🎲</span>
+            <span class="blind-die" id="blindDie4">🎲</span>
+          </div>
+          <button type="button" id="rollBlindBoxDice" class="wide">🎲 擲四顆骰子</button>
+          <div id="blindBoxRollStatus" class="blind-dice-status">擲骰後會從其他玩家中抽出一位交換對象。</div>
+        </div>
         <div class="target-grid" id="targetChoices"></div>
         <button id="submitTargets" class="wide" disabled>確認選擇對象</button>
       </div>
@@ -312,7 +331,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,giftAnimationFrame:null,firstDrawCelebrationShown:false,mainDiceAnimating:false,audioContext:null,musicGain:null,musicTimer:null,musicEnabled:false,musicNextTime:0,musicStep:0,musicNoiseBuffer:null,musicVolume:.30};
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,giftAnimationFrame:null,firstDrawCelebrationShown:false,mainDiceAnimating:false,audioContext:null,musicGain:null,musicTimer:null,musicEnabled:false,musicNextTime:0,musicStep:0,musicNoiseBuffer:null,musicVolume:.30,blindBoxResult:null,blindBoxRolling:false};
   const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
   const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
   function showFirstDrawCelebration(player){
@@ -794,7 +813,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     show('playerGameControls',state.role==='player'&&snapshot.status==='playing');
     if(state.role==='player'&&snapshot.status==='playing'){
       const myTurn=gs.current_player_id===state.playerId;
-      const hasPendingTargets=gs.pending_roll_player_id===state.playerId&&(pendingRollType===3||pendingRollType===6);
+      const hasPendingTargets=gs.pending_roll_player_id===state.playerId&&(pendingRollType===3||pendingRollType===5||pendingRollType===6);
       let turnMessage;
       if(pending)turnMessage='事件已送出，等待主持人審核。';
       else if(rpsInProgress)turnMessage='目前正在進行猜拳，請依照下方提示操作。';
@@ -808,36 +827,50 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
       $('rollEvent').disabled=state.busy;
       show('targetSelectionPanel',hasPendingTargets);
       if(hasPendingTargets){
-        const expected=pendingRollType===3?1:2;
-        $('targetSelectionTitle').textContent=(pendingRollType===3
-          ?'指定搶奪：選擇一位玩家，核准後你會與對方交換禮物。'
-          :'聖誕大魔王：選擇兩位其他玩家，核准後雙方先交換禮物，再進行手機猜拳。')
+        const isBlindBox=pendingRollType===5;
+        const expected=(pendingRollType===3||isBlindBox)?1:2;
+        $('targetSelectionTitle').textContent=isBlindBox
+          ?'聖誕盲盒：請擲四顆骰子決定一位交換對象。'
+          :(pendingRollType===3
+            ?'指定搶奪：選擇一位玩家，核准後你會與對方交換禮物。'
+            :'聖誕大魔王：選擇兩位其他玩家，核准後雙方先交換禮物，再進行手機猜拳。')
           +'（已選 '+state.selectedTargetIds.length+' / '+expected+'）';
         $('targetValidationMessage').textContent=state.targetValidationMessage||'';
         $('targetValidationMessage').className='stage-note'+(state.targetValidationMessage?' error':'');
-        $('targetChoices').innerHTML='';
-        players.filter(p=>p.id!==state.playerId).forEach(p=>{
-          const button=document.createElement('button');
-          button.type='button';
-          button.className='target-option'+(state.selectedTargetIds.includes(p.id)?' chosen':'');
-          button.textContent=p.display_id+'（'+(p.selected_number??'?')+' 號）';
-          button.disabled=state.busy;
-          button.addEventListener('click',()=>{
-            if(state.selectedTargetIds.includes(p.id)){
-              state.selectedTargetIds=state.selectedTargetIds.filter(id=>id!==p.id);
-              state.targetValidationMessage='';
-            }else if(state.selectedTargetIds.length<expected){
-              state.selectedTargetIds.push(p.id);
-              state.targetValidationMessage='';
-            }
-            renderGame(state.snapshot);
+        show('blindBoxDicePanel',isBlindBox);
+        show('targetChoices',!isBlindBox);
+        if(isBlindBox){
+          $('rollBlindBoxDice').disabled=state.busy||state.blindBoxRolling||!!state.selectedTargetIds.length;
+          $('rollBlindBoxDice').textContent=state.selectedTargetIds.length?'已抽出交換對象':'🎲 擲四顆骰子';
+          $('blindBoxRollStatus').textContent=state.blindBoxResult?.message||'擲骰後會從其他玩家中抽出一位交換對象。';
+          $('submitTargets').textContent='確認盲盒對象，送交主持人審核';
+        }else{
+          $('targetChoices').innerHTML='';
+          players.filter(p=>p.id!==state.playerId).forEach(p=>{
+            const button=document.createElement('button');
+            button.type='button';
+            button.className='target-option'+(state.selectedTargetIds.includes(p.id)?' chosen':'');
+            button.textContent=p.display_id+'（'+(p.selected_number??'?')+' 號）';
+            button.disabled=state.busy;
+            button.addEventListener('click',()=>{
+              if(state.selectedTargetIds.includes(p.id)){
+                state.selectedTargetIds=state.selectedTargetIds.filter(id=>id!==p.id);
+                state.targetValidationMessage='';
+              }else if(state.selectedTargetIds.length<expected){
+                state.selectedTargetIds.push(p.id);
+                state.targetValidationMessage='';
+              }
+              renderGame(state.snapshot);
+            });
+            $('targetChoices').appendChild(button);
           });
-          $('targetChoices').appendChild(button);
-        });
+        }
         $('submitTargets').disabled=state.busy||state.selectedTargetIds.length!==expected;
       }else{
+        show('blindBoxDicePanel',false);
         state.selectedTargetIds=[];
         state.targetValidationMessage='';
+        state.blindBoxResult=null;
       }
 
       show('rpsPanel',rpsInProgress);
@@ -1278,20 +1311,114 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
       const animation=animateDie($('gameDiceFace'));
       const result=await rpc('v3_player_roll_event',{p_room_code:state.roomCode,p_player_id:state.playerId,p_player_token:state.playerToken});
       await animation;
-      if(result.requires_targets){state.selectedTargetIds=[];state.targetValidationMessage='';state.rpsMessage='';}
+      if(result.requires_targets){state.selectedTargetIds=[];state.targetValidationMessage='';state.rpsMessage='';state.blindBoxResult=null;}
     }catch(error){state.rpsMessage='擲骰失敗：'+error.message;}
     finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
+  });
+  function getBlindBoxValidCombinations(){
+    const combinations=[];
+    for(let a=1;a<=6;a++){
+      for(let b=1;b<=6;b++){
+        for(let c=1;c<=6;c++){
+          for(let d=1;d<=6;d++){
+            const total=a+b+c+d;
+            if(total<=19)combinations.push([a,b,c,d]);
+          }
+        }
+      }
+    }
+    return combinations;
+  }
+  const blindBoxCombinations=getBlindBoxValidCombinations();
+  function rollSecureDie(){
+    if(window.crypto?.getRandomValues){
+      const limit=Math.floor(0x100000000/6)*6;
+      const value=new Uint32Array(1);
+      do{window.crypto.getRandomValues(value);}while(value[0]>=limit);
+      return (value[0]%6)+1;
+    }
+    return 1+Math.floor(Math.random()*6);
+  }
+  function findBlindBoxTarget(dice,players){
+    const candidates=players
+      .filter(p=>String(p.id)!==String(state.playerId))
+      .slice()
+      .sort((a,b)=>(a.selected_number??999)-(b.selected_number??999));
+    if(!candidates.length)throw new Error('目前沒有其他玩家可以交換。');
+    const total=dice.reduce((sum,value)=>sum+value,0);
+    if(total>19)return {reroll:true,reason:'總點數 '+total+' 點，超過 19 點，請重新擲骰。'};
+    const rank=blindBoxCombinations.findIndex(combo=>combo.every((v,i)=>v===dice[i]));
+    if(rank<0)throw new Error('骰子組合計算失敗，請重新擲骰。');
+    // Reject the few remainder combinations so every available target has exactly equal odds.
+    const usable=Math.floor(blindBoxCombinations.length/candidates.length)*candidates.length;
+    if(rank>=usable)return {reroll:true,reason:'這組骰子需要重新擲骰，以確保每位玩家的中選機率相同。'};
+    return {reroll:false,total,target:candidates[rank%candidates.length]};
+  }
+  $('rollBlindBoxDice').addEventListener('click',async()=>{
+    if(state.busy||state.blindBoxRolling||state.role!=='player')return;
+    const panel=$('blindBoxDicePanel');
+    if(!panel||panel.classList.contains('hidden'))return;
+    state.blindBoxRolling=true;
+    $('rollBlindBoxDice').disabled=true;
+    $('submitTargets').disabled=true;
+    state.selectedTargetIds=[];
+    state.targetValidationMessage='';
+    const dice=Array.from({length:4},()=>rollSecureDie());
+    const diceEls=[1,2,3,4].map(i=>$('blindDie'+i));
+    diceEls.forEach((el,index)=>{
+      el.classList.remove('is-rolling');
+      el.textContent='🎲';
+      void el.offsetWidth;
+      el.classList.add('is-rolling');
+    });
+    $('blindBoxRollStatus').textContent='四顆骰子正在滾動……';
+    await new Promise(resolve=>window.setTimeout(resolve,3000));
+    diceEls.forEach((el,index)=>{
+      el.classList.remove('is-rolling');
+      el.textContent=diceFaces[dice[index]];
+    });
+    try{
+      const result=findBlindBoxTarget(dice,state.snapshot?.players||[]);
+      if(result.reroll){
+        state.blindBoxResult={dice,total:dice.reduce((a,b)=>a+b,0),message:result.reason};
+        $('blindBoxRollStatus').textContent=result.reason;
+        $('rollBlindBoxDice').textContent='🔄 重新擲四顆骰子';
+        $('rollBlindBoxDice').disabled=false;
+      }else{
+        state.selectedTargetIds=[result.target.id];
+        state.blindBoxResult={
+          dice,
+          total:result.total,
+          targetId:result.target.id,
+          message:'骰子：'+dice.join('、')+'｜總點數：'+result.total+' 點\n🎁 抽中：'+result.target.display_id+'（'+(result.target.selected_number??'?')+' 號）'
+        };
+        $('blindBoxRollStatus').textContent=state.blindBoxResult.message;
+        $('rollBlindBoxDice').textContent='已抽出交換對象';
+      }
+    }catch(error){
+      state.blindBoxResult=null;
+      $('blindBoxRollStatus').textContent='抽選失敗：'+error.message;
+      $('rollBlindBoxDice').disabled=false;
+    }finally{
+      state.blindBoxRolling=false;
+      if(state.selectedTargetIds.length){
+        $('submitTargets').disabled=false;
+      }else{
+        $('submitTargets').disabled=true;
+      }
+    }
   });
   $('submitTargets').addEventListener('click',async()=>{
     if(state.busy||state.role!=='player')return;
     const gameState=state.snapshot?.game_state||{};
-    const expected=Number(gameState.pending_roll_event_type)===3?1:2;
+    const expected=[3,5].includes(Number(gameState.pending_roll_event_type))?1:2;
     if(state.selectedTargetIds.length!==expected)return;
     state.busy=true;$('submitTargets').disabled=true;
     try{
       await rpc('v3_player_submit_event_targets',{p_room_code:state.roomCode,p_player_id:state.playerId,p_player_token:state.playerToken,p_target_player_ids:state.selectedTargetIds});
       state.selectedTargetIds=[];
       state.targetValidationMessage='';
+      state.blindBoxResult=null;
       state.rpsMessage='已送出交換對象，等待主持人審核。';
     }catch(error){
       state.targetValidationMessage='送出失敗：'+error.message+'。請檢查對象後再試一次。';
