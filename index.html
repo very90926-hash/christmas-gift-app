@@ -41,7 +41,21 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .row>*{flex:1}
 #qr{flex:0 0 148px;width:148px;height:148px;min-height:148px;background:#fff;padding:8px;border-radius:14px;color:#222;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #qr img{display:block;width:132px;height:132px;max-width:100%;max-height:100%;object-fit:contain}
-@media(max-width:520px){body{padding:12px}.card{padding:17px}.numbers{grid-template-columns:repeat(4,1fr)}.players{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:360px}.player{padding:8px}.player small{font-size:12px}#qr{flex-basis:148px;width:148px;height:148px}}
+.stage-card{background:#10251f;border:1px solid #355744;border-radius:13px;padding:15px;margin-top:12px}
+.seat-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:9px;margin:12px 0}
+.seat-card{display:flex;align-items:center;gap:9px;background:#214638;border:1px solid #52745e;border-radius:11px;padding:10px;cursor:grab;min-width:0}
+.seat-card.dragging{opacity:.45}.seat-card.over{border:2px dashed var(--gold)}
+.seat-index{display:grid;place-items:center;min-width:30px;height:30px;border-radius:50%;background:#10251f;color:#f0d58d;font-weight:800}
+.seat-info{min-width:0;flex:1}.seat-info strong,.seat-info small{display:block;overflow-wrap:anywhere}.seat-info small{color:var(--muted);font-size:12px}
+.seat-moves{display:flex;gap:4px}.seat-moves button{margin:0;padding:6px 9px;background:#315b49;color:var(--cream);font-size:13px}
+.stage-actions{display:flex;gap:10px;flex-wrap:wrap}.stage-actions button{flex:1;min-width:190px}
+.stage-note{font-size:13px;color:var(--muted);line-height:1.6;margin:8px 0}
+.group-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+.group-card{background:#10251f;border:1px solid #426454;border-radius:12px;padding:13px}
+.group-card strong{color:#f0d58d}.group-card p{margin:7px 0 0;color:var(--muted);font-size:14px;line-height:1.65}
+.gift-lines{margin-top:12px;padding:13px;border-radius:12px;background:#10251f;border:1px solid #355744}
+.gift-lines p{margin:5px 0;font-size:14px}
+@media(max-width:520px){body{padding:12px}.card{padding:17px}.numbers{grid-template-columns:repeat(4,1fr)}.players{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:360px}.player{padding:8px}.player small{font-size:12px}#qr{flex-basis:148px;width:148px;height:148px}.seat-list{grid-template-columns:1fr}.seat-card{padding:9px}.stage-actions button{min-width:100%}}
 </style>
 <script src="./config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -87,6 +101,27 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <div id="qr">QR Code</div>
     </div>
   </div>
+  <section id="hostStagePanel" class="hidden">
+    <div class="stage-card">
+      <h2>報名與座位安排</h2>
+      <p class="stage-note">請依照現場實際座位方向排列玩家（建議從固定起點順時針排列）。第一位與最後一位視為相鄰。可拖曳卡片調整順序，也可使用箭頭微調。</p>
+      <div id="seatSummary" class="small">等待玩家加入及完成選號。</div>
+      <div id="seatList" class="seat-list"></div>
+      <div class="stage-actions">
+        <button id="saveSeatOrder" class="secondary" disabled>儲存座位順序</button>
+        <button id="startPair" disabled>鎖定報名並開始配對</button>
+      </div>
+      <div id="seatActionStatus" class="stage-note">所有玩家完成選號後，才能儲存完整座位順序。</div>
+    </div>
+  </section>
+  <section id="pairingPanel" class="stage-card hidden">
+    <h2>隨機配對結果</h2>
+    <p id="pairingSummary" class="small"></p>
+    <div id="pairingGroups" class="group-grid"></div>
+    <div id="giftOwnership" class="gift-lines hidden"></div>
+    <div id="giftInitStatus" class="stage-note"></div>
+    <button id="retryGiftInit" class="hidden">重新初始化初始禮物分配</button>
+  </section>
   <div class="grid" style="margin-top:18px">
     <div><h2>玩家名單 <span class="pill" id="playerCount">0 / 19</span></h2><div id="playerList" class="players"></div></div>
     <div id="choosePanel" class="hidden">
@@ -103,7 +138,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false};
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false};
   const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
   const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
 
@@ -146,9 +181,116 @@ button:disabled{opacity:.5;cursor:not-allowed}
     if(state.poll) clearInterval(state.poll);
     state.poll=setInterval(()=>refresh().catch(e=>setStatus('roomStatus','同步失敗：'+e.message,'error')),2500);
   }
+  function syncSeatOrder(snapshot){
+    const players=snapshot.players||[];
+    const validIds=new Set(players.map(p=>p.id));
+    if(state.seatOrderRoom!==snapshot.room_code||!Array.isArray(state.seatOrder)){
+      state.seatOrderRoom=snapshot.room_code;
+      state.seatOrder=players.slice().sort((a,b)=>{
+        const aa=a.seat_order??999,bb=b.seat_order??999;
+        return aa-bb || new Date(a.joined_at)-new Date(b.joined_at);
+      }).map(p=>p.id);
+      return;
+    }
+    state.seatOrder=state.seatOrder.filter(id=>validIds.has(id));
+    players.forEach(p=>{if(!state.seatOrder.includes(p.id))state.seatOrder.push(p.id);});
+  }
+  function seatOrderIsSaved(snapshot){
+    const players=snapshot.players||[];
+    if(players.length<2||players.some(p=>p.seat_order==null))return false;
+    const serverOrder=players.slice().sort((a,b)=>a.seat_order-b.seat_order).map(p=>p.id);
+    return serverOrder.length===state.seatOrder.length&&serverOrder.every((id,i)=>id===state.seatOrder[i]);
+  }
+  function moveSeat(from,to){
+    if(from<0||to<0||from>=state.seatOrder.length||to>=state.seatOrder.length||from===to)return;
+    const moved=state.seatOrder.splice(from,1)[0];
+    state.seatOrder.splice(to,0,moved);
+    renderSeatEditor(state.snapshot);
+  }
+  function renderSeatEditor(snapshot){
+    if(!snapshot||state.role!=='host')return;
+    const players=snapshot.players||[];
+    const byId=new Map(players.map(p=>[p.id,p]));
+    const allSelected=players.length>=2&&players.every(p=>p.selected_number!=null);
+    const saved=seatOrderIsSaved(snapshot);
+    const order=state.seatOrder||[];
+    $('seatSummary').textContent='目前 '+players.length+' 位玩家｜'+players.filter(p=>p.selected_number!=null).length+' 位已選號｜'+(saved?'座位順序已儲存':'座位順序尚未儲存');
+    $('seatList').innerHTML='';
+    order.forEach((id,index)=>{
+      const p=byId.get(id);if(!p)return;
+      const card=document.createElement('div');card.className='seat-card';card.draggable=true;card.dataset.playerId=id;
+      const num=document.createElement('span');num.className='seat-index';num.textContent=String(index+1);
+      const info=document.createElement('div');info.className='seat-info';
+      const name=document.createElement('strong');name.textContent=p.display_id;
+      const detail=document.createElement('small');detail.textContent='號碼：'+(p.selected_number??'未選號');
+      info.append(name,detail);
+      const moves=document.createElement('div');moves.className='seat-moves';
+      const up=document.createElement('button');up.type='button';up.textContent='↑';up.title='往前移';up.disabled=index===0;
+      up.addEventListener('click',e=>{e.stopPropagation();moveSeat(index,index-1);});
+      const down=document.createElement('button');down.type='button';down.textContent='↓';down.title='往後移';down.disabled=index===order.length-1;
+      down.addEventListener('click',e=>{e.stopPropagation();moveSeat(index,index+1);});
+      moves.append(up,down);card.append(num,info,moves);
+      card.addEventListener('dragstart',e=>{
+        state.draggedSeatId=id;state.dragging=true;card.classList.add('dragging');
+        if(e.dataTransfer){e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',id);}
+      });
+      card.addEventListener('dragover',e=>{e.preventDefault();card.classList.add('over');if(e.dataTransfer)e.dataTransfer.dropEffect='move';});
+      card.addEventListener('dragleave',()=>card.classList.remove('over'));
+      card.addEventListener('drop',e=>{
+        e.preventDefault();card.classList.remove('over');
+        const dragged=state.draggedSeatId||(e.dataTransfer&&e.dataTransfer.getData('text/plain'));
+        const from=state.seatOrder.indexOf(dragged),to=state.seatOrder.indexOf(id);
+        if(from>=0&&to>=0&&from!==to){const moved=state.seatOrder.splice(from,1)[0];state.seatOrder.splice(to,0,moved);}
+        state.draggedSeatId=null;state.dragging=false;renderSeatEditor(state.snapshot);
+      });
+      card.addEventListener('dragend',()=>{state.draggedSeatId=null;state.dragging=false;card.classList.remove('dragging');refresh().catch(()=>{});});
+      $('seatList').appendChild(card);
+    });
+    $('saveSeatOrder').disabled=!allSelected||saved||state.busy;
+    $('startPair').disabled=!allSelected||!saved||state.busy;
+    $('seatActionStatus').textContent=!allSelected
+      ?'需至少 2 位玩家，且所有已加入玩家都完成選號，才能儲存座位順序。'
+      :saved
+        ?'座位順序已儲存。確認無誤後，可鎖定報名並開始隨機配對。'
+        :'拖曳或使用箭頭調整順序，再按「儲存座位順序」。報名仍會開放，直到開始配對。';
+  }
+  function renderPairing(snapshot){
+    const groups=snapshot.pairing_groups||[],gifts=snapshot.gift_ownership||[];
+    $('pairingSummary').textContent=groups.length+' 個配對組別｜'+(snapshot.players||[]).length+' 位玩家｜房間狀態：'+snapshot.status;
+    $('pairingGroups').innerHTML='';
+    groups.forEach(group=>{
+      const card=document.createElement('div');card.className='group-card';
+      const heading=document.createElement('strong');heading.textContent='第 '+group.group_no+' 組｜'+group.member_count+' 人組';
+      const members=document.createElement('p');
+      members.textContent=(group.members||[]).map((m,i)=>(i+1)+'. '+m.display_id+'（'+m.selected_number+' 號）').join('　');
+      card.append(heading,members);$('pairingGroups').appendChild(card);
+    });
+    $('giftOwnership').innerHTML='';
+    if(gifts.length){
+      const title=document.createElement('strong');title.textContent='初始禮物分配';
+      $('giftOwnership').appendChild(title);
+      gifts.forEach(g=>{
+        const line=document.createElement('p');
+        line.textContent=g.gift_owner_display_id+' 的禮物 → '+g.current_holder_display_id+'（已轉手 '+g.transfer_count+' 次）';
+        $('giftOwnership').appendChild(line);
+      });
+      show('giftOwnership',true);
+      $('giftInitStatus').textContent='初始禮物已完成分配。';
+      show('retryGiftInit',false);
+    }else{
+      show('giftOwnership',false);
+      $('giftInitStatus').textContent='配對已完成，但尚未建立初始禮物分配。';
+      show('retryGiftInit',state.role==='host'&&snapshot.status==='paired');
+    }
+  }
   function render(snapshot){
     state.snapshot=snapshot;
     const players=snapshot.players||[];
+    syncSeatOrder(snapshot);
+    show('hostStagePanel',state.role==='host'&&snapshot.status==='lobby');
+    show('pairingPanel',snapshot.status==='paired'||snapshot.status==='playing'||snapshot.status==='finished');
+    if(state.role==='host'&&snapshot.status==='lobby')renderSeatEditor(snapshot);
+    if(snapshot.status==='paired'||snapshot.status==='playing'||snapshot.status==='finished')renderPairing(snapshot);
     $('playerCount').textContent=players.length+' / '+snapshot.max_players;
     $('roomMeta').textContent='狀態：'+snapshot.status+'｜每位玩家需選擇唯一號碼';
     $('playerList').innerHTML='';
@@ -175,7 +317,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     setStatus('roomStatus','房間 '+snapshot.room_code+'｜'+players.length+' 位玩家已加入｜'+selected+' 位已選號\n'+(snapshot.status==='lobby'?'等待玩家加入及選號。':'目前房間狀態：'+snapshot.status),'ok');
   }
   async function refresh(){
-    if(!state.roomCode||state.busy)return;
+    if(!state.roomCode||state.busy||state.dragging)return;
     const data=await rpc('v3_get_room_snapshot',{p_room_code:state.roomCode,p_host_token:state.hostToken||null,p_player_id:state.playerId||null,p_player_token:state.playerToken||null});
     render(data);
   }
@@ -224,6 +366,53 @@ button:disabled{opacity:.5;cursor:not-allowed}
     const url=location.origin+location.pathname+'?room='+encodeURIComponent(state.roomCode);
     try{await navigator.clipboard.writeText(url);setStatus('roomStatus','已複製玩家加入網址。','ok');}
     catch(_){setStatus('roomStatus','瀏覽器不允許自動複製，請手動複製網址：'+url,'error');}
+  });
+  $('saveSeatOrder').addEventListener('click',async()=>{
+    if(state.busy||!state.snapshot||state.role!=='host')return;
+    state.busy=true;setStatus('seatActionStatus','正在儲存座位順序…');
+    try{
+      await rpc('v3_set_seat_order',{p_room_code:state.roomCode,p_host_token:state.hostToken,p_player_ids:state.seatOrder});
+      setStatus('seatActionStatus','座位順序已成功儲存。','ok');
+    }catch(error){
+      setStatus('seatActionStatus','儲存失敗：'+error.message,'error');
+    }finally{
+      state.busy=false;
+      await refresh().catch(error=>setStatus('seatActionStatus','更新失敗：'+error.message,'error'));
+    }
+  });
+  $('startPair').addEventListener('click',async()=>{
+    if(state.busy||!state.snapshot||state.role!=='host')return;
+    if(!seatOrderIsSaved(state.snapshot)){setStatus('seatActionStatus','請先儲存完整座位順序。','error');return;}
+    if(!window.confirm('開始後將停止玩家加入，並隨機配對。確認座位順序正確、所有玩家都已選號，再繼續嗎？'))return;
+    state.busy=true;setStatus('seatActionStatus','正在鎖定報名並建立隨機配對…');
+    try{
+      await rpc('v3_host_pair_players',{p_room_code:state.roomCode,p_host_token:state.hostToken});
+      setStatus('seatActionStatus','配對完成，正在建立初始禮物分配…','ok');
+      try{
+        await rpc('v3_host_initialize_gifts',{p_room_code:state.roomCode,p_host_token:state.hostToken});
+      }catch(giftError){
+        setStatus('roomStatus','配對已完成，但初始禮物建立失敗：'+giftError.message+'。請使用「重新初始化初始禮物分配」按鈕補做。','error');
+      }
+    }catch(error){
+      setStatus('seatActionStatus','配對失敗：'+error.message,'error');
+    }finally{
+      state.busy=false;
+      await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));
+    }
+  });
+  $('retryGiftInit').addEventListener('click',async()=>{
+    if(state.busy||state.role!=='host')return;
+    state.busy=true;$('retryGiftInit').disabled=true;
+    setStatus('giftInitStatus','正在重新初始化初始禮物分配…');
+    try{
+      await rpc('v3_host_initialize_gifts',{p_room_code:state.roomCode,p_host_token:state.hostToken});
+      setStatus('giftInitStatus','初始禮物分配完成。','ok');
+    }catch(error){
+      setStatus('giftInitStatus','初始化失敗：'+error.message,'error');
+    }finally{
+      state.busy=false;$('retryGiftInit').disabled=false;
+      await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));
+    }
   });
   const room=new URLSearchParams(location.search).get('room');
   if(room)$('joinCode').value=room.toUpperCase();
