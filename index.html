@@ -320,12 +320,19 @@ button:disabled{opacity:.5;cursor:not-allowed}
       </div>
       <div id="rpsPanel" class="hidden">
         <div class="stage-note" id="rpsPrompt"></div>
-        <div class="rps-grid">
+        <div id="rpsMoveControls" class="rps-grid">
           <button data-move="rock">✊ 石頭</button>
           <button data-move="paper">✋ 布</button>
           <button data-move="scissors">✌️ 剪刀</button>
         </div>
         <div class="stage-note" id="rpsStatus"></div>
+        <div id="rpsLoserDecisionPanel" class="hidden">
+          <div id="rpsLoserDecisionPrompt" class="stage-note"></div>
+          <div class="event-actions">
+            <button type="button" id="rpsLoserSwapYes">🎁 我要交換禮物</button>
+            <button type="button" class="secondary" id="rpsLoserSwapNo">🙅 不交換，保留原禮物</button>
+          </div>
+        </div>
       </div>
     </div>
     <div class="event-box">
@@ -480,7 +487,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
     }else if(eventType===6){
       const first=targets[0],second=targets[1];
       $('eventResultPair').textContent=playerLabel(first)+'  ⇄  '+playerLabel(second);
-      $('eventResultNote').textContent='兩位玩家已完成禮物交換，接著請兩人各自使用手機猜拳；猜拳輸家取得下一回合，平手重新猜拳。';
+      $('eventResultNote').textContent=event.result?.rps_swap_approved
+        ?'猜拳輸家已決定交換禮物，主持人已核准，兩人完成交換。'
+        :'兩位玩家將使用手機猜拳；平手重新猜拳，分出勝負後由輸家決定是否交換禮物。';
     }else{
       const target=targets[0];
       $('eventResultPair').textContent=actorLabel+'  ⇄  '+playerLabel(target);
@@ -565,7 +574,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
       $('rpsRevealHandB').classList.add('result-pop');
       $('rpsRevealOutcome').textContent=round.tie
         ?'🤝 平手！雙方重新猜拳。'
-        :('🏆 '+(round.winner_display_id||'勝方')+' 獲勝！'+(round.loser_display_id?round.loser_display_id+' 接續下一回合。':''));
+        :('🏆 '+(round.winner_display_id||'勝方')+' 獲勝！'+(round.loser_display_id?round.loser_display_id+' 可以決定是否交換禮物。':''));
     },1950));
     state.rpsRevealTimers.push(window.setTimeout(()=>{
       show('rpsRevealOverlay',false);
@@ -1013,11 +1022,14 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     const completedCounts=new Map();
     events.forEach(event=>{
       if(event.status!=='completed'||!rollTypes.has(Number(event.event_type)))return;
+      if(event.result?.rps_stage==='swap_requested')return;
       const id=String(event.actor_player_id||'');
       if(id)completedCounts.set(id,(completedCounts.get(id)||0)+1);
     });
     const pending=snapshot.pending_event;
-    const pendingId=pending?.actor_player_id?String(pending.actor_player_id):'';
+    const pendingRollId=snapshot.game_state?.pending_roll_player_id
+      ?String(snapshot.game_state.pending_roll_player_id):'';
+    const pendingId=pending?.actor_player_id?String(pending.actor_player_id):pendingRollId;
     const completedIds=new Set([...completedCounts.entries()].filter(([,count])=>count>0).map(([id])=>id));
     const completed=players.filter(player=>completedIds.has(String(player.id))).length;
     const percent=Math.round(completed/players.length*100);
@@ -1033,7 +1045,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
       const name=document.createElement('strong');
       name.textContent=player.display_id+'（'+(player.selected_number??'?')+'號）';
       const status=document.createElement('small');
-      status.textContent=count>1?'重複 '+count+' 次':count===1?'✓ 已完成':isPending?'待核准':'未擲骰';
+      status.textContent=count>1?'重複 '+count+' 次':count===1?'✓ 已完成':isPending?(pendingRollId===String(player.id)?'選擇事件對象':'待核准'):'未擲骰';
       item.append(name,status);
       roster.appendChild(item);
     });
@@ -1176,16 +1188,35 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
 
       show('rpsPanel',rpsInProgress);
       if(rpsInProgress){
-        const mine=rpsParticipants.find(p=>p.player_id===state.playerId);
+        const mine=rpsParticipants.find(p=>String(p.player_id)===String(state.playerId));
         const submitted=!!mine?.has_submitted;
-        $('rpsPrompt').textContent=mine
-          ?(submitted?'你已經出拳，請等待對方完成。':'你是猜拳參與者，請在自己的手機上出拳。')
-          :'目前由 '+rpsParticipants.map(p=>p.display_id).join(' 與 ')+' 進行猜拳；其他玩家請等待。';
-        document.querySelectorAll('#rpsPanel [data-move]').forEach(button=>{
-          button.disabled=state.busy||!mine||submitted;
-          button.classList.toggle('hidden',!mine||submitted);
-        });
-        $('rpsStatus').textContent=state.rpsMessage||rpsParticipants.map(p=>p.display_id+'：'+(p.has_submitted?'已出拳':'等待出拳')).join('｜');
+        const rpsStage=pendingRps?.stage||'playing';
+        const needsLoserDecision=rpsStage==='loser_decision';
+        const isLoser=String(pendingRps?.loser_player_id||'')===String(state.playerId);
+        show('rpsMoveControls',!needsLoserDecision);
+        show('rpsLoserDecisionPanel',needsLoserDecision);
+        if(needsLoserDecision){
+          $('rpsPrompt').textContent='猜拳已分出勝負！'+(pendingRps.winner_display_id||'勝方')+' 獲勝。';
+          $('rpsStatus').textContent=isLoser
+            ?'你是猜拳輸家，可以自行決定是否與對方交換禮物。'
+            :'等待 '+(pendingRps.loser_display_id||'猜拳輸家')+' 決定是否交換禮物。';
+          $('rpsLoserDecisionPrompt').textContent=isLoser
+            ?'請選擇是否交換。選擇交換後，仍須由主持人核准才會變更禮物持有狀態。'
+            :'只有猜拳輸家可以做出選擇。';
+          $('rpsLoserSwapYes').classList.toggle('hidden',!isLoser);
+          $('rpsLoserSwapNo').classList.toggle('hidden',!isLoser);
+          $('rpsLoserSwapYes').disabled=state.busy;
+          $('rpsLoserSwapNo').disabled=state.busy;
+        }else{
+          $('rpsPrompt').textContent=mine
+            ?(submitted?'你已經出拳，請等待對方完成。':'你是猜拳參與者，請在自己的手機上出拳。')
+            :'目前由 '+rpsParticipants.map(p=>p.display_id).join(' 與 ')+' 進行猜拳；其他玩家請等待。';
+          document.querySelectorAll('#rpsPanel [data-move]').forEach(button=>{
+            button.disabled=state.busy||!mine||submitted;
+            button.classList.toggle('hidden',!mine||submitted);
+          });
+          $('rpsStatus').textContent=state.rpsMessage||rpsParticipants.map(p=>p.display_id+'：'+(p.has_submitted?'已出拳':'等待出拳')).join('｜');
+        }
       }
     }
 
@@ -1330,7 +1361,9 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
       }else{
         let participants=[];
         if(eventType===6){
-          participants=(eventToAnimate.target_player_ids||[]).map(String);
+          participants=eventToAnimate.result?.rps_swap_approved
+            ?(eventToAnimate.target_player_ids||[]).map(String)
+            :[];
         }else if([1,2,3,5].includes(eventType)){
           participants=[String(eventToAnimate.actor_player_id),(eventToAnimate.target_player_ids||[]).map(String)[0]].filter(Boolean);
         }
@@ -1591,7 +1624,9 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
       const animation=animateDie($('gameDiceFace'));
       const result=await rpc('v3_host_draw_next_player',{p_room_code:state.roomCode,p_host_token:state.hostToken});
       await animation;
-      setStatus('roomStatus','下一位玩家：'+result.display_id+'（'+result.selected_number+' 號）','ok');
+      setStatus('roomStatus',result.finished
+        ?'🎄 所有玩家都已完成一次擲骰，遊戲結束！'
+        :'下一位玩家：'+result.display_id+'（'+result.selected_number+' 號）','ok');
     }catch(error){setStatus('roomStatus','抽選失敗：'+error.message,'error');}
     finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
   });
@@ -1767,6 +1802,33 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     }
     finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
   });
+  async function submitRpsSwapDecision(swap){
+    if(state.busy||state.role!=='player')return;
+    const pendingRps=state.snapshot?.game_state?.pending_rps;
+    if(!pendingRps||pendingRps.stage!=='loser_decision'||String(pendingRps.loser_player_id)!==String(state.playerId))return;
+    state.busy=true;
+    $('rpsLoserSwapYes').disabled=true;
+    $('rpsLoserSwapNo').disabled=true;
+    try{
+      const result=await rpc('v3_player_decide_rps_swap',{
+        p_room_code:state.roomCode,
+        p_player_id:state.playerId,
+        p_player_token:state.playerToken,
+        p_swap:swap
+      });
+      state.rpsMessage=swap
+        ?'已提出交換申請，等待主持人審核。'
+        :(result.finished?'你選擇不交換，所有玩家都已完成擲骰。':'你選擇不交換，遊戲將依固定隨機順位繼續。');
+    }catch(error){
+      state.rpsMessage='送出決定失敗：'+error.message;
+    }finally{
+      state.busy=false;
+      await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));
+    }
+  }
+  $('rpsLoserSwapYes').addEventListener('click',()=>submitRpsSwapDecision(true));
+  $('rpsLoserSwapNo').addEventListener('click',()=>submitRpsSwapDecision(false));
+
   document.querySelectorAll('#rpsPanel [data-move]').forEach(button=>{
     button.addEventListener('click',async()=>{
       if(state.busy||state.role!=='player')return;
@@ -1776,7 +1838,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
         const result=await rpc('v3_player_submit_rps',{p_room_code:state.roomCode,p_player_id:state.playerId,p_player_token:state.playerToken,p_move:move});
         if(result.waiting_for_opponent)state.rpsMessage='你已出拳，請等待另一位玩家。';
         else if(result.tie)state.rpsMessage='雙方平手，請重新猜拳。';
-        else state.rpsMessage=result.loser_player_id===state.playerId?'你輸了，下一回合由你繼續。':'猜拳完成，你已獲勝；由對方繼續。';
+        else state.rpsMessage='猜拳已分出勝負，接下來由輸家決定是否交換禮物。';
       }catch(error){state.rpsMessage='出拳失敗：'+error.message;}
       finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
     });
