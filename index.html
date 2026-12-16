@@ -987,19 +987,19 @@ button:disabled{opacity:.5;cursor:not-allowed}
         const line=document.createElement('p');
         line.className=animateReveal?'gift-reveal-item':'';
         if(animateReveal)line.style.setProperty('--reveal-delay',(260+index*115)+'ms');
-        line.textContent=g.gift_owner_display_id+' 的禮物 → '+g.current_holder_display_id+'（已轉手 '+g.transfer_count+' 次）';
+        line.textContent='目前拿著 '+g.gift_owner_display_id+' 的禮物：'+g.current_holder_display_id;
         $('giftOwnership').appendChild(line);
       });
       if(animateReveal)state.giftRevealAnimatedRoom=snapshot.room_code;
       if(snapshot.status==='playing'&&playersCount(snapshot)===3){
         const note=document.createElement('p');
-        note.textContent='提示：目前只有 3 位玩家，大風吹左傳 3 位會繞完整圈，因此禮物持有人看起來不變；本次仍計為每份禮物轉手 1 次。';
+        note.textContent='提示：目前只有 3 位玩家，大風吹左傳 3 位會繞完整圈，因此禮物分配看起來不變。';
         note.className='stage-note';
         $('giftOwnership').appendChild(note);
       }
       show('giftOwnership',true);
       $('giftInitStatus').textContent=snapshot.status==='playing'
-        ?'目前顯示的是最新禮物持有人及各份禮物的轉手次數。'
+        ?'目前顯示各份禮物最新的拿取狀態。'
         :'初始禮物已完成分配。';
       show('retryGiftInit',false);
     }else{
@@ -1283,13 +1283,13 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
 
     root.innerHTML='';
     players.forEach((p,index)=>{
-      const gift=giftByOwner.get(String(p.id));
+      const gift=giftByHolder.get(String(p.id));
       const item=document.createElement('div');
       item.className='gift-roster-item';
       const title=document.createElement('strong');
       title.textContent='座位 '+(p.seat_order??index+1)+'｜'+p.display_id+'（'+(p.selected_number??'?')+' 號）';
       const holder=document.createElement('small');
-      holder.textContent=gift?'🎁 目前持有人：'+gift.current_holder_display_id:'🎁 目前持有人：尚無資料';
+      holder.textContent=gift?'🎁 目前拿著 '+gift.gift_owner_display_id+' 的禮物':'🎁 目前沒有持有禮物';
       item.append(title,holder);
       const descriptions=[p.gift_description_1,p.gift_description_2,p.gift_description_3].map(v=>(v||'').trim()).filter(Boolean);
       if(descriptions.length){
@@ -1303,9 +1303,6 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
         empty.textContent='禮物說明：未填寫';
         item.appendChild(empty);
       }
-      const count=document.createElement('small');
-      count.textContent='已轉手 '+(gift?.transfer_count??0)+' 次';
-      item.appendChild(count);
       root.appendChild(item);
     });
 
@@ -1327,7 +1324,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       status:snapshot.status,
       event:state.visualEvent?.id||null,
       players:players.map(p=>[p.id,p.display_id,p.selected_number,p.seat_order]),
-      gifts:gifts.map(g=>[g.gift_owner_player_id,g.current_holder_player_id,g.transfer_count])
+      gifts:gifts.map(g=>[g.gift_owner_player_id,g.current_holder_player_id])
         .sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
     });
     // Polling continues every 2.5s. Keep the existing SVG alive unless
