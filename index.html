@@ -2,49 +2,233 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>聖誕交換禮物 V3｜連線測試</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10251f">
+<title>聖誕交換禮物大作戰 V3</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#10251f;color:#f7f3e9;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;padding:24px}
-main{max-width:680px;margin:6vh auto;background:#19382e;border:1px solid #426454;border-radius:20px;padding:28px}
-h1{font-size:26px;margin:0 0 8px}.muted{color:#c0d2c6;line-height:1.6}
-button{background:#d8b76a;color:#1d281f;border:0;border-radius:12px;padding:14px 20px;font-size:16px;font-weight:700;cursor:pointer;margin-top:18px}
-button:disabled{opacity:.5;cursor:wait}.status{margin-top:20px;padding:14px;border-radius:12px;background:#10251f;white-space:pre-wrap;line-height:1.6}
-.code{font-size:26px;letter-spacing:4px;font-weight:800;color:#f0d58d}.small{font-size:13px;color:#c0d2c6}
+:root{color-scheme:dark;--bg:#10251f;--panel:#19382e;--line:#426454;--gold:#d8b76a;--cream:#f7f3e9;--muted:#c0d2c6}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 80% 0,#244b3b 0,var(--bg) 42%);color:var(--cream);font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;min-height:100vh;padding:20px}
+main{max-width:1040px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+h1{font-size:clamp(24px,4vw,36px);margin:0}
+h2{font-size:20px;margin:0 0 14px}
+.sub,.small{color:var(--muted);line-height:1.6}
+.card{background:linear-gradient(145deg,var(--panel),#162f27);border:1px solid var(--line);border-radius:18px;padding:22px;margin:14px 0;box-shadow:0 12px 35px #0002}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+label{display:block;color:var(--muted);font-size:14px;margin:12px 0 6px}
+input{width:100%;background:#10251f;border:1px solid #587666;color:var(--cream);padding:13px 14px;border-radius:10px;font-size:16px;outline:none}
+input:focus{border-color:var(--gold)}
+button{border:0;border-radius:11px;padding:13px 17px;background:var(--gold);color:#1d281f;font-size:15px;font-weight:750;cursor:pointer;margin-top:12px}
+button.secondary{background:#315b49;color:var(--cream);border:1px solid #60816c}
+button:disabled{opacity:.5;cursor:not-allowed}
+.wide{width:100%}
+.status{padding:13px 15px;border-radius:12px;background:#10251f;border:1px solid #365646;color:var(--muted);white-space:pre-wrap;line-height:1.6;margin-top:14px}
+.status.error{border-color:#9c594f;color:#ffd0c8}
+.status.ok{border-color:#587d5f;color:#d4f0d7}
+.roomcode{font-size:30px;letter-spacing:5px;font-weight:850;color:#f0d58d}
+.hidden{display:none!important}
+.pill{display:inline-block;border:1px solid var(--line);padding:5px 10px;border-radius:99px;color:var(--muted);font-size:13px}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin-top:12px}
+.player{background:#10251f;border:1px solid #355744;border-radius:11px;padding:11px}
+.player strong{display:block}
+.player small{color:var(--muted)}
+.numbers{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
+.num{margin:0;padding:13px 4px;background:#294b3b;color:var(--cream);border:1px solid #52745e}
+.num.taken{background:#24302a;color:#84948a;border-color:#39433d;text-decoration:line-through}
+.num.selected{background:var(--gold);color:#1d281f;border-color:var(--gold)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+#qr{background:#fff;padding:8px;border-radius:10px;width:132px;min-height:132px;color:#222;text-align:center}
+#qr img{display:block;width:116px;height:116px}
+@media(max-width:520px){body{padding:12px}.card{padding:17px}.numbers{grid-template-columns:repeat(4,1fr)}}
 </style>
 <script src="./config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <main>
-<h1>🎄 聖誕交換禮物大作戰</h1>
-<p class="muted">V3 多人版｜Supabase 連線測試</p>
-<p class="muted">此頁會呼叫 V3 資料庫的「建立房間」功能。成功後會產生一個測試房間代碼，確認網站能連上你的 Supabase 專案。</p>
-<button id="test">測試連線並建立測試房間</button>
-<div id="status" class="status">尚未測試。請按上方按鈕。</div>
-<p class="small">注意：這是連線測試頁，不是完整遊戲。請勿把 Secret key 或 service_role key 放進 config.js。</p>
+<header class="top">
+  <div><h1>🎄 聖誕交換禮物大作戰</h1><p class="sub">V3 多人交換版｜最多 19 位玩家</p></div>
+  <span class="pill" id="connection">尚未連線</span>
+</header>
+
+<section class="card" id="home">
+  <h2>開始使用</h2>
+  <p class="small">主持人請在電腦建立房間；所有參加者（包含主持人本人）都使用手機加入同一房間。主持人電腦不會自動占用玩家名額。</p>
+  <div class="grid">
+    <div>
+      <h2>主持人建立房間</h2>
+      <p class="small">建立後會取得主持人專用管理憑證，請勿分享給其他玩家。</p>
+      <button class="wide" id="createRoom">建立新房間</button>
+    </div>
+    <div>
+      <h2>玩家加入房間</h2>
+      <label for="joinCode">房間代碼</label>
+      <input id="joinCode" maxlength="8" placeholder="輸入主持人提供的代碼" autocomplete="off">
+      <label for="displayId">玩家 ID／暱稱</label>
+      <input id="displayId" maxlength="24" placeholder="最多 24 個字元" autocomplete="nickname">
+      <button class="wide" id="joinRoom">加入房間</button>
+    </div>
+  </div>
+  <div id="homeStatus" class="status">請選擇建立房間或加入房間。</div>
+</section>
+
+<section class="card hidden" id="roomPanel">
+  <div class="row">
+    <div><h2>房間 <span id="roomCode" class="roomcode"></span></h2><div class="small" id="roomMeta">正在載入房間資料…</div></div>
+    <div style="text-align:right"><span class="pill" id="roleLabel"></span><br><button class="secondary" id="leaveRoom">離開此裝置</button></div>
+  </div>
+  <div id="hostPanel" class="hidden">
+    <h2 style="margin-top:22px">主持人控制台</h2>
+    <p class="small">請將加入網址或 QR Code 分享給參加者。主持人本人也請用手機加入，才能參與遊戲。</p>
+    <div class="row" style="align-items:flex-start">
+      <div><div id="hostJoinUrl" class="small"></div><button class="secondary" id="copyJoin">複製加入網址</button></div>
+      <div id="qr">QR Code</div>
+    </div>
+  </div>
+  <div class="grid" style="margin-top:18px">
+    <div><h2>玩家名單 <span class="pill" id="playerCount">0 / 19</span></h2><div id="playerList" class="players"></div></div>
+    <div id="choosePanel" class="hidden">
+      <h2>選擇你的號碼</h2>
+      <p class="small">每位玩家選擇一個 1～19 的號碼，已被選取的號碼會鎖定並同步。</p>
+      <div id="myNumber" class="small"></div>
+      <div class="numbers" id="numberGrid"></div>
+    </div>
+  </div>
+  <div id="roomStatus" class="status">等待房間資料…</div>
+</section>
 </main>
+
 <script>
-const statusEl=document.getElementById('status');
-const button=document.getElementById('test');
-button.addEventListener('click', async()=>{
-  button.disabled=true;
-  statusEl.textContent='正在連線 Supabase…';
-  try{
+(() => {
+  const $ = id => document.getElementById(id);
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false};
+  const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
+  const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
+
+  function initClient(){
     if(!window.SUPABASE_CONFIG?.url || !window.SUPABASE_CONFIG?.publishableKey) throw new Error('找不到 config.js 設定');
     if(!window.supabase?.createClient) throw new Error('Supabase JS 載入失敗，請確認網路連線');
-    const client=window.supabase.createClient(window.SUPABASE_CONFIG.url,window.SUPABASE_CONFIG.publishableKey);
-    const {data,error}=await client.rpc('v3_create_room');
-    if(error) throw error;
-    if(!data?.room_code || !data?.host_token) throw new Error('資料庫回傳格式不正確');
-    sessionStorage.setItem('v3_test_room_code',data.room_code);
-    sessionStorage.setItem('v3_test_host_token',data.host_token);
-    statusEl.innerHTML='連線成功！<br>測試房間代碼：<div class="code"></div><br>資料庫已成功建立房間。<br><span class="small">此為測試房間，正式遊戲版會重新設計主持人登入與房間管理流程。</span>';
-    statusEl.querySelector('.code').textContent=data.room_code;
-  }catch(e){
-    statusEl.textContent='連線或資料庫呼叫失敗：\\n'+(e.message||String(e))+'\\n\\n請截圖這段錯誤訊息傳給 ChatGPT。';
-  }finally{button.disabled=false;}
-});
+    if(!state.client) state.client=window.supabase.createClient(window.SUPABASE_CONFIG.url,window.SUPABASE_CONFIG.publishableKey);
+    $('connection').textContent='Supabase 已載入';
+    return state.client;
+  }
+  async function rpc(name,args){
+    const {data,error}=await initClient().rpc(name,args);
+    if(error) throw new Error(error.message || '資料庫呼叫失敗');
+    return data;
+  }
+  function persist(){
+    sessionStorage.setItem('gift_v3_session',JSON.stringify({roomCode:state.roomCode,hostToken:state.hostToken,playerId:state.playerId,playerToken:state.playerToken,role:state.role}));
+  }
+  function restore(){
+    try{const saved=JSON.parse(sessionStorage.getItem('gift_v3_session')||'null');if(saved?.roomCode){Object.assign(state,saved);return true;}}catch(_){}
+    return false;
+  }
+  function renderQR(url){
+    $('qr').innerHTML='';
+    const img=document.createElement('img');
+    img.alt='玩家加入房間 QR Code';
+    img.src='https://api.qrserver.com/v1/create-qr-code/?size=180x180&data='+encodeURIComponent(url);
+    img.onerror=()=>{$('qr').textContent='QR Code 載入失敗，請複製網址';};
+    $('qr').appendChild(img);
+  }
+  async function enterRoom(){
+    show('home',false);show('roomPanel',true);
+    $('roomCode').textContent=state.roomCode;
+    $('roleLabel').textContent=state.role==='host'?'主持人（電腦控制台）':'玩家裝置';
+    show('hostPanel',state.role==='host');show('choosePanel',state.role==='player');
+    const joinUrl=location.origin+location.pathname+'?room='+encodeURIComponent(state.roomCode);
+    $('hostJoinUrl').textContent=joinUrl;
+    if(state.role==='host') renderQR(joinUrl);
+    await refresh();
+    if(state.poll) clearInterval(state.poll);
+    state.poll=setInterval(()=>refresh().catch(e=>setStatus('roomStatus','同步失敗：'+e.message,'error')),2500);
+  }
+  function render(snapshot){
+    state.snapshot=snapshot;
+    const players=snapshot.players||[];
+    $('playerCount').textContent=players.length+' / '+snapshot.max_players;
+    $('roomMeta').textContent='狀態：'+snapshot.status+'｜每位玩家需選擇唯一號碼';
+    $('playerList').innerHTML='';
+    players.forEach(p=>{
+      const item=document.createElement('div');item.className='player';
+      const name=document.createElement('strong');name.textContent=p.display_id;
+      const detail=document.createElement('small');
+      detail.textContent='號碼：'+(p.selected_number??'尚未選號')+'｜座位：'+(p.seat_order??'待安排');
+      item.append(name,detail);$('playerList').appendChild(item);
+    });
+    const taken=new Set(players.filter(p=>p.selected_number!=null).map(p=>p.selected_number));
+    const mine=players.find(p=>p.id===state.playerId);
+    $('myNumber').textContent=mine?.selected_number?'你已選擇 '+mine.selected_number+' 號':'尚未選號，請點選下方號碼';
+    $('numberGrid').innerHTML='';
+    for(let n=1;n<=19;n++){
+      const button=document.createElement('button');
+      button.className='num'+(taken.has(n)&&mine?.selected_number!==n?' taken':'')+(mine?.selected_number===n?' selected':'');
+      button.textContent=n;
+      button.disabled=(taken.has(n)&&mine?.selected_number!==n)||snapshot.status!=='lobby'||mine?.selected_number===n;
+      button.addEventListener('click',()=>chooseNumber(n));
+      $('numberGrid').appendChild(button);
+    }
+    const selected=players.filter(p=>p.selected_number!=null).length;
+    setStatus('roomStatus','房間 '+snapshot.room_code+'｜'+players.length+' 位玩家已加入｜'+selected+' 位已選號\n'+(snapshot.status==='lobby'?'等待玩家加入及選號。':'目前房間狀態：'+snapshot.status),'ok');
+  }
+  async function refresh(){
+    if(!state.roomCode||state.busy)return;
+    const data=await rpc('v3_get_room_snapshot',{p_room_code:state.roomCode,p_host_token:state.hostToken||null,p_player_id:state.playerId||null,p_player_token:state.playerToken||null});
+    render(data);
+  }
+  async function chooseNumber(number){
+    if(state.busy)return;
+    state.busy=true;
+    try{
+      await rpc('v3_choose_number',{p_room_code:state.roomCode,p_player_id:state.playerId,p_player_token:state.playerToken,p_number:number});
+      setStatus('roomStatus','選號成功，正在更新房間資料…','ok');
+    }catch(error){
+      setStatus('roomStatus',error.message,'error');
+    }finally{
+      state.busy=false;
+      await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));
+    }
+  }
+  $('createRoom').addEventListener('click',async()=>{
+    $('createRoom').disabled=true;setStatus('homeStatus','正在建立房間…');
+    try{
+      const data=await rpc('v3_create_room',{});
+      if(!data?.room_code||!data?.host_token) throw new Error('建立房間回傳格式不正確');
+      Object.assign(state,{roomCode:data.room_code,hostToken:data.host_token,playerId:null,playerToken:null,role:'host'});
+      persist();await enterRoom();
+    }catch(error){setStatus('homeStatus','建立失敗：'+error.message,'error');}
+    finally{$('createRoom').disabled=false;}
+  });
+  $('joinRoom').addEventListener('click',async()=>{
+    const code=$('joinCode').value.trim().toUpperCase(),display=$('displayId').value.trim();
+    if(!code||!display){setStatus('homeStatus','請輸入房間代碼及玩家 ID。','error');return;}
+    $('joinRoom').disabled=true;setStatus('homeStatus','正在加入房間…');
+    try{
+      const data=await rpc('v3_join_room',{p_room_code:code,p_display_id:display});
+      if(!data?.player_id||!data?.player_token) throw new Error('加入房間回傳格式不正確');
+      Object.assign(state,{roomCode:code,hostToken:null,playerId:data.player_id,playerToken:data.player_token,role:'player'});
+      persist();await enterRoom();
+    }catch(error){setStatus('homeStatus','加入失敗：'+error.message,'error');}
+    finally{$('joinRoom').disabled=false;}
+  });
+  $('leaveRoom').addEventListener('click',()=>{
+    if(state.poll)clearInterval(state.poll);
+    sessionStorage.removeItem('gift_v3_session');
+    Object.assign(state,{roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null});
+    show('roomPanel',false);show('home',true);setStatus('homeStatus','已離開此裝置的房間畫面。');
+  });
+  $('copyJoin').addEventListener('click',async()=>{
+    const url=location.origin+location.pathname+'?room='+encodeURIComponent(state.roomCode);
+    try{await navigator.clipboard.writeText(url);setStatus('roomStatus','已複製玩家加入網址。','ok');}
+    catch(_){setStatus('roomStatus','瀏覽器不允許自動複製，請手動複製網址：'+url,'error');}
+  });
+  const room=new URLSearchParams(location.search).get('room');
+  if(room)$('joinCode').value=room.toUpperCase();
+  if(restore())enterRoom().catch(error=>setStatus('roomStatus','恢復房間失敗：'+error.message+'。請離開後重新加入。','error'));
+})();
 </script>
 </body>
 </html>
