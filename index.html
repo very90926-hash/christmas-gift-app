@@ -312,7 +312,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,giftAnimationFrame:null,firstDrawCelebrationShown:false,mainDiceAnimating:false,audioContext:null,musicGain:null,musicTimer:null,musicEnabled:false,musicNextTime:0,musicStep:0,musicNoiseBuffer:null,musicVolume:.30};
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,giftAnimationFrame:null,firstDrawCelebrationShown:false,mainDiceAnimating:false,audioContext:null,musicGain:null,musicTimer:null,musicEnabled:false,musicNextTime:0,musicStep:0,musicNoiseBuffer:null,musicVolume:.30,exchangeMusicEventId:null,exchangeMusicEventType:0};
   const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
   const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
   function showFirstDrawCelebration(player){
@@ -423,7 +423,73 @@ button:disabled{opacity:.5;cursor:not-allowed}
     78,null,81,86,83,null,81,78,
     79,null,76,74,76,null,74,null
   ];
+  const exchangeMelody=[
+    81, null, 86, 89, 86, 83, 81, null,
+    83, null, 86, 89, 93, 89, 86, null,
+    86, 89, 93, null, 91, 89, 86, 83,
+    88, null, 86, 83, 81, 83, 86, null
+  ];
+  const windMelody=[
+    86, 89, 93, null, 91, 89, 86, 83,
+    89, 93, 96, 93, 91, 89, 86, null,
+    93, 96, 98, null, 96, 93, 91, 89,
+    91, 89, 86, 89, 93, 89, 86, null
+  ];
+  function scheduleExchangeStep(){
+    const step=state.musicStep%32;
+    const bar=Math.floor(step/8);
+    const beatTime=60/(state.exchangeMusicEventType===4?126:122)/2;
+    const at=state.musicNextTime;
+    const chord=partyChords[bar];
+    if(step%8===0){
+      chord.notes.forEach(note=>playMusicTone(note,at,1.55,.021,'triangle'));
+      playMusicTone(chord.bass-5,at,.42,.12,'triangle');
+      playMusicKick(at);
+      if(step===0){
+        playMusicBell(74,at);
+        playMusicBell(78,at+.11);
+        playMusicBell(81,at+.22);
+      }
+    }else if(step%8===4){
+      playMusicTone(chord.bass+7,at,.24,.075,'triangle');
+      playMusicKick(at);
+      playMusicNoise(at,.13,.055,1350,'bandpass');
+    }
+    if(step%8===2||step%8===6){
+      playMusicNoise(at,.11,.052,1900,'bandpass');
+    }
+    if(step%2===0){
+      playMusicNoise(at,.04,.026,7600,'highpass');
+    }
+    const melody=(state.exchangeMusicEventType===4?windMelody:exchangeMelody)[step];
+    if(melody!==null&&melody!==undefined)playMusicBell(melody,at);
+    state.musicNextTime+=beatTime;
+    state.musicStep++;
+  }
+  function setExchangeMusicEvent(event){
+    const nextId=event?.id||null;
+    if(state.exchangeMusicEventId===nextId)return;
+    state.exchangeMusicEventId=nextId;
+    state.exchangeMusicEventType=Number(event?.event_type||0);
+    if(state.musicEnabled&&state.audioContext){
+      state.musicStep=0;
+      state.musicNextTime=state.audioContext.currentTime+.08;
+      $('musicStatus').textContent=state.exchangeMusicEventId
+        ?'🎁 交換進行中｜專屬派對樂句循環播放'
+        :'歡樂派對風｜原創循環演奏中';
+      runPartyScheduler();
+    }else if(state.exchangeMusicEventId){
+      $('musicStatus').textContent='🎁 交換事件進行中｜開啟音樂即可播放專屬樂句';
+    }else{
+      $('musicStatus').textContent='歡樂派對風｜音樂目前關閉';
+    }
+  }
+
   function schedulePartyStep(){
+    if(state.exchangeMusicEventId){
+      scheduleExchangeStep();
+      return;
+    }
     const ctx=state.audioContext;
     const step=state.musicStep%32;
     const bar=Math.floor(step/8);
@@ -469,7 +535,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
         state.musicGain.gain.cancelScheduledValues(ctx.currentTime);
         state.musicGain.gain.setTargetAtTime(.0001,ctx.currentTime,.09);
         button.textContent='▶ 播放音樂';
-        status.textContent='歡樂派對風｜音樂目前關閉';
+        status.textContent=state.exchangeMusicEventId?'🎁 交換事件進行中｜音樂目前關閉':'歡樂派對風｜音樂目前關閉';
       }else{
         state.musicEnabled=true;
         state.musicStep=0;
@@ -481,7 +547,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
         runPartyScheduler();
         state.musicTimer=window.setInterval(runPartyScheduler,40);
         button.textContent='Ⅱ 暫停音樂';
-        status.textContent='歡樂派對風｜原創循環演奏中';
+        status.textContent=state.exchangeMusicEventId?'🎁 交換進行中｜專屬派對樂句循環播放':'歡樂派對風｜原創循環演奏中';
       }
     }catch(error){
       status.textContent='音樂無法播放：'+error.message;
@@ -931,6 +997,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     });
 
     const latestCompleted=(snapshot.events||[]).find(e=>e.status==='completed')||null;
+    setExchangeMusicEvent(latestCompleted);
     if(state.giftMapRoom!==snapshot.room_code){
       state.giftMapRoom=snapshot.room_code;
       state.lastVisualEventId=latestCompleted?.id||null;
