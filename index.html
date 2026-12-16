@@ -298,9 +298,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
   function recordDiagnostic(entry){
     state.diagnostics.unshift({...entry,time:new Date().toLocaleString('zh-TW',{hour12:false})});
     state.diagnostics=state.diagnostics.slice(0,8);
+    try{sessionStorage.setItem('gift_v3_diagnostics_'+state.roomCode,JSON.stringify(state.diagnostics));}catch(_){}
     renderDiagnostics();
   }
   function renderDiagnostics(){
+    if(state.role==='host'&&state.roomCode&&state.diagnostics.length===0){
+      try{state.diagnostics=JSON.parse(sessionStorage.getItem('gift_v3_diagnostics_'+state.roomCode)||'[]');}catch(_){}
+    }
     show('hostDiagnostics',state.role==='host');
     const root=$('diagnosticEntries');
     if(!root)return;
@@ -650,24 +654,35 @@ button:disabled{opacity:.5;cursor:not-allowed}
     show('liveGiftBoard',players.length>0&&gifts.length>0&&['paired','playing','finished'].includes(snapshot.status));
     if(!players.length||!gifts.length){root.innerHTML='';svg.innerHTML='';return;}
 
-    const byId=new Map(players.map(p=>[String(p.id),p]));
-    const heldGiftByPlayer=new Map();
-    gifts.forEach(g=>heldGiftByPlayer.set(String(g.current_holder_player_id),g));
+    const giftByOwner=new Map();
+    gifts.forEach(g=>giftByOwner.set(String(g.gift_owner_player_id),g));
     root.innerHTML='';
     players.forEach((p,index)=>{
-      const gift=heldGiftByPlayer.get(String(p.id));
+      const gift=giftByOwner.get(String(p.id));
       const item=document.createElement('div');
       item.className='gift-roster-item';
       const title=document.createElement('strong');
       title.textContent='座位 '+(p.seat_order??index+1)+'｜'+p.display_id+'（'+(p.selected_number??'?')+' 號）';
-      const source=document.createElement('small');
-      source.textContent=gift
-        ?'目前持有：'+gift.gift_owner_display_id+' 的禮物'
-        :'目前持有：尚無禮物資料';
-      const detail=document.createElement('small');
-      const desc=gift?.gift_description_1||gift?.gift_description||'';
-      detail.textContent=(desc?'禮物說明：'+desc+'｜':'')+'轉手 '+(gift?.transfer_count??0)+' 次';
-      item.append(title,source,detail);
+      const holder=document.createElement('small');
+      holder.textContent=gift
+        ?'🎁 目前持有人：'+gift.current_holder_display_id
+        :'🎁 目前持有人：尚無資料';
+      item.append(title,holder);
+      const descriptions=[p.gift_description_1,p.gift_description_2,p.gift_description_3].map(v=>(v||'').trim()).filter(Boolean);
+      if(descriptions.length){
+        descriptions.forEach((desc,i)=>{
+          const note=document.createElement('small');
+          note.textContent='說明 '+(i+1)+'：'+desc;
+          item.appendChild(note);
+        });
+      }else{
+        const empty=document.createElement('small');
+        empty.textContent='禮物說明：未填寫';
+        item.appendChild(empty);
+      }
+      const count=document.createElement('small');
+      count.textContent='已轉手 '+(gift?.transfer_count??0)+' 次';
+      item.appendChild(count);
       root.appendChild(item);
     });
 
@@ -680,8 +695,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
     };
     svg.innerHTML='';
     const defs=make('defs',{},svg);
-    const marker=make('marker',{id:'giftArrow',markerWidth:9,markerHeight:9,refX:7,refY:4.5,orient:'auto',markerUnits:'strokeWidth'},defs);
-    make('path',{d:'M0,0 L9,4.5 L0,9 z',fill:'#d8b76a'},marker);
     const cx=450,cy=380,radius=285,nodeRadius=38;
     make('circle',{cx,cy,r:radius,fill:'none',stroke:'#426454','stroke-width':2,'stroke-dasharray':'5 7'},svg);
     const positions=new Map();
@@ -704,8 +717,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
       const midx=(sx+ex)/2,midy=(sy+ey)/2;
       const bend=(index%2===0?1:-1)*Math.min(34,Math.max(12,players.length*1.2));
       const perpX=-dy/len,perpY=dx/len;
-      const d='M '+sx+' '+sy+' Q '+(midx+perpX*bend)+' '+(midy+perpY*bend)+' '+ex+' '+ey;
-      make('path',{d,fill:'none',stroke:'#d8b76a','stroke-width':2.5,opacity:.82,'marker-end':'url(#giftArrow)'},svg);
+      const controlX=midx+perpX*bend,controlY=midy+perpY*bend;
+      const d='M '+sx+' '+sy+' Q '+controlX+' '+controlY+' '+ex+' '+ey;
+      make('path',{d,fill:'none',stroke:'#d8b76a','stroke-width':2,opacity:.48,'stroke-dasharray':'5 7'},svg);
+      const giftIcon=make('text',{x:(sx+2*controlX+ex)/4,y:(sy+2*controlY+ey)/4+7,'text-anchor':'middle','font-size':25},svg);
+      giftIcon.textContent='🎁';
+      const giftTitle=make('title',{},giftIcon);
+      giftTitle.textContent=g.gift_owner_display_id+' 的禮物，目前由 '+g.current_holder_display_id+' 持有';
     });
 
     players.forEach((p,index)=>{
