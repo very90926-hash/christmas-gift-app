@@ -86,6 +86,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .rps-grid button{margin:0;padding:14px 6px;font-size:16px}
 .history-list{display:grid;gap:7px;margin-top:10px;max-height:230px;overflow:auto}
 .history-item{background:#10251f;border:1px solid #355744;border-radius:9px;padding:9px;font-size:13px;color:var(--muted)}
+.gift-board-layout{display:grid;grid-template-columns:minmax(245px,310px) minmax(0,1fr);gap:14px;align-items:start}
+.gift-roster{display:grid;gap:7px;max-height:680px;overflow:auto}
+.gift-roster-item{background:#10251f;border:1px solid #355744;border-radius:10px;padding:9px;font-size:13px;line-height:1.55}
+.gift-roster-item strong{color:#f0d58d;display:block}
+.gift-roster-item small{color:var(--muted);display:block}
+.seat-map-scroll{overflow-x:auto;background:#10251f;border:1px solid #355744;border-radius:12px;padding:8px}
+#seatMapSvg{display:block;width:100%;min-width:600px;height:auto}
+.seat-map-legend{font-size:12px;color:var(--muted);line-height:1.6;margin:8px 0}
+@media(max-width:760px){.gift-board-layout{grid-template-columns:1fr}.gift-roster{max-height:310px}}
 @media(max-width:520px){.game-hero{grid-template-columns:1fr auto}.game-current{font-size:19px}.dice-face{font-size:40px}.event-actions button{min-width:100%}.rps-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){body{padding:12px}.card{padding:17px}.numbers{grid-template-columns:repeat(4,1fr)}.players{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:360px}.player{padding:8px}.player small{font-size:12px}#qr{flex-basis:148px;width:148px;height:148px}.seat-list{grid-template-columns:1fr}.seat-card{padding:9px}.stage-actions button{min-width:100%}}
 </style>
@@ -216,6 +225,21 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div class="event-box">
       <h3>最近事件紀錄</h3>
       <div id="eventHistory" class="history-list"></div>
+    </div>
+  </section>
+  <section id="liveGiftBoard" class="stage-card hidden">
+    <h2>🪑 座位與即時禮物流向</h2>
+    <p class="stage-note">圓圈代表現場座位；箭頭由原始送禮者指向目前持有人。事件核准後，圖面會隨房間同步更新。</p>
+    <div class="gift-board-layout">
+      <div>
+        <h3>玩家／禮物清單</h3>
+        <div id="giftRoster" class="gift-roster"></div>
+      </div>
+      <div>
+        <h3>座位圖</h3>
+        <div class="seat-map-scroll"><svg id="seatMapSvg" viewBox="0 0 900 760" role="img" aria-label="玩家圍圈座位與禮物流向圖"></svg></div>
+        <div class="seat-map-legend">箭頭方向：原始禮物 → 目前持有人。數字為目前累積轉手次數。座位圖依已儲存的現場座位順序排列。</div>
+      </div>
     </div>
   </section>
   <div class="grid" style="margin-top:18px">
@@ -617,6 +641,91 @@ button:disabled{opacity:.5;cursor:not-allowed}
       });
     }
   }
+  function renderGiftBoard(snapshot){
+    const players=(snapshot.players||[]).slice().sort((a,b)=>(a.seat_order??999)-(b.seat_order??999));
+    const gifts=snapshot.gift_ownership||[];
+    const root=$('giftRoster');
+    const svg=$('seatMapSvg');
+    if(!root||!svg)return;
+    show('liveGiftBoard',players.length>0&&gifts.length>0&&['paired','playing','finished'].includes(snapshot.status));
+    if(!players.length||!gifts.length){root.innerHTML='';svg.innerHTML='';return;}
+
+    const byId=new Map(players.map(p=>[String(p.id),p]));
+    const heldGiftByPlayer=new Map();
+    gifts.forEach(g=>heldGiftByPlayer.set(String(g.current_holder_player_id),g));
+    root.innerHTML='';
+    players.forEach((p,index)=>{
+      const gift=heldGiftByPlayer.get(String(p.id));
+      const item=document.createElement('div');
+      item.className='gift-roster-item';
+      const title=document.createElement('strong');
+      title.textContent='座位 '+(p.seat_order??index+1)+'｜'+p.display_id+'（'+(p.selected_number??'?')+' 號）';
+      const source=document.createElement('small');
+      source.textContent=gift
+        ?'目前持有：'+gift.gift_owner_display_id+' 的禮物'
+        :'目前持有：尚無禮物資料';
+      const detail=document.createElement('small');
+      const desc=gift?.gift_description_1||gift?.gift_description||'';
+      detail.textContent=(desc?'禮物說明：'+desc+'｜':'')+'轉手 '+(gift?.transfer_count??0)+' 次';
+      item.append(title,source,detail);
+      root.appendChild(item);
+    });
+
+    const NS='http://www.w3.org/2000/svg';
+    const make=(tag,attrs,parent)=>{
+      const el=document.createElementNS(NS,tag);
+      Object.entries(attrs||{}).forEach(([k,v])=>el.setAttribute(k,String(v)));
+      if(parent)parent.appendChild(el);
+      return el;
+    };
+    svg.innerHTML='';
+    const defs=make('defs',{},svg);
+    const marker=make('marker',{id:'giftArrow',markerWidth:9,markerHeight:9,refX:7,refY:4.5,orient:'auto',markerUnits:'strokeWidth'},defs);
+    make('path',{d:'M0,0 L9,4.5 L0,9 z',fill:'#d8b76a'},marker);
+    const cx=450,cy=380,radius=285,nodeRadius=38;
+    make('circle',{cx,cy,r:radius,fill:'none',stroke:'#426454','stroke-width':2,'stroke-dasharray':'5 7'},svg);
+    const positions=new Map();
+    players.forEach((p,index)=>{
+      const angle=(Math.PI*2*index/players.length)-Math.PI/2;
+      positions.set(String(p.id),{x:cx+Math.cos(angle)*radius,y:cy+Math.sin(angle)*radius});
+    });
+
+    // Draw gift paths first so the player nodes remain readable above them.
+    gifts.forEach((g,index)=>{
+      const from=positions.get(String(g.gift_owner_player_id));
+      const to=positions.get(String(g.current_holder_player_id));
+      if(!from||!to||String(g.gift_owner_player_id)===String(g.current_holder_player_id))return;
+      const dx=to.x-from.x,dy=to.y-from.y;
+      const len=Math.hypot(dx,dy)||1;
+      const sx=from.x+(dx/len)*(nodeRadius+3);
+      const sy=from.y+(dy/len)*(nodeRadius+3);
+      const ex=to.x-(dx/len)*(nodeRadius+nodeRadius/2);
+      const ey=to.y-(dy/len)*(nodeRadius+nodeRadius/2);
+      const midx=(sx+ex)/2,midy=(sy+ey)/2;
+      const bend=(index%2===0?1:-1)*Math.min(34,Math.max(12,players.length*1.2));
+      const perpX=-dy/len,perpY=dx/len;
+      const d='M '+sx+' '+sy+' Q '+(midx+perpX*bend)+' '+(midy+perpY*bend)+' '+ex+' '+ey;
+      make('path',{d,fill:'none',stroke:'#d8b76a','stroke-width':2.5,opacity:.82,'marker-end':'url(#giftArrow)'},svg);
+    });
+
+    players.forEach((p,index)=>{
+      const pos=positions.get(String(p.id));
+      const group=make('g',{},svg);
+      make('circle',{cx:pos.x,cy:pos.y,r:nodeRadius,fill:'#214638',stroke:'#d8b76a','stroke-width':2},group);
+      const seat=make('text',{x:pos.x,y:pos.y-13,'text-anchor':'middle',fill:'#f0d58d','font-size':11,'font-weight':700},group);
+      seat.textContent='座位 '+(p.seat_order??index+1);
+      const name=make('text',{x:pos.x,y:pos.y+3,'text-anchor':'middle',fill:'#f7f3e9','font-size':11},group);
+      name.textContent=p.display_id.length>7?p.display_id.slice(0,6)+'…':p.display_id;
+      const number=make('text',{x:pos.x,y:pos.y+18,'text-anchor':'middle',fill:'#c0d2c6','font-size':10},group);
+      number.textContent=(p.selected_number??'?')+' 號';
+    });
+
+    const center=make('g',{},svg);
+    const count=make('text',{x:cx,y:cy-5,'text-anchor':'middle',fill:'#f0d58d','font-size':22,'font-weight':800},center);
+    count.textContent=players.length+' 位玩家';
+    const status=make('text',{x:cx,y:cy+20,'text-anchor':'middle',fill:'#c0d2c6','font-size':12},center);
+    status.textContent='即時禮物流向';
+  }
   function render(snapshot){
     state.snapshot=snapshot;
     renderDiagnostics();
@@ -627,6 +736,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     if(state.role==='host'&&snapshot.status==='lobby')renderSeatEditor(snapshot);
     if(snapshot.status==='paired'||snapshot.status==='playing'||snapshot.status==='finished')renderPairing(snapshot);
     renderGame(snapshot);
+    renderGiftBoard(snapshot);
     $('playerCount').textContent=players.length+' / '+snapshot.max_players;
     $('roomMeta').textContent='狀態：'+snapshot.status+'｜每位玩家需選擇唯一號碼';
     $('playerList').innerHTML='';
