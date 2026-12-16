@@ -113,6 +113,19 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .event-celebration-card{width:min(580px,94vw);padding:30px 22px}
 .event-result-pair{font-size:clamp(25px,6vw,42px);font-weight:950;color:#fff;line-height:1.3;margin:18px 0;text-shadow:0 3px 16px #0009;overflow-wrap:anywhere}
 .event-result-note{font-size:clamp(15px,3.8vw,19px);line-height:1.65;color:#f7f3e9;margin:12px auto;max-width:470px}
+.rps-reveal-overlay{z-index:1200;background:radial-gradient(circle at 50% 35%,#315c77ee,#07131df5 72%)}
+.rps-reveal-card{width:min(620px,95vw);padding:26px 18px}
+.rps-reveal-title{margin:12px 0 4px!important}
+.rps-reveal-countdown{font-size:clamp(24px,6vw,38px);font-weight:950;color:#f0d58d;min-height:48px;margin:9px 0;text-shadow:0 3px 15px #0008}
+.rps-reveal-versus{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:18px 0}
+.rps-reveal-person{min-width:0;padding:12px 6px;border-radius:14px;background:#10251f;border:1px solid #55745f}
+.rps-reveal-name{font-size:clamp(14px,3.5vw,19px);font-weight:850;overflow-wrap:anywhere;color:#fff}
+.rps-reveal-hand{font-size:clamp(54px,14vw,82px);line-height:1.35;display:block;transform-origin:center}
+.rps-reveal-hand.is-shaking{animation:rpsHandShake .34s ease-in-out infinite alternate}
+.rps-reveal-vs{font-size:20px;font-weight:900;color:#f0d58d}
+.rps-reveal-outcome{font-size:clamp(18px,4.4vw,25px);font-weight:900;line-height:1.55;color:#f0d58d;min-height:42px;margin:10px 0}
+@keyframes rpsHandShake{from{transform:translateY(-5px) rotate(-12deg) scale(.97)}to{transform:translateY(5px) rotate(12deg) scale(1.04)}}
+@media(max-width:420px){.rps-reveal-card{padding:22px 12px}.rps-reveal-person{padding:9px 4px}.rps-reveal-vs{font-size:16px}}
 .celebration-overlay.hidden{display:none!important}
 .celebration-card{position:relative;z-index:2;width:min(520px,94vw);padding:34px 24px;text-align:center;border:1px solid #d8b76a;border-radius:24px;background:linear-gradient(145deg,#214638,#10251f);box-shadow:0 20px 70px #0009;animation:celebrationPop .75s cubic-bezier(.18,.85,.25,1.2)}
 .celebration-kicker{font-size:42px;letter-spacing:8px;animation:celebrationGlow 1.5s ease-in-out infinite alternate}
@@ -345,11 +358,34 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <button type="button" id="closeEventResultCelebration">我知道了，繼續遊戲</button>
   </div>
 </div>
+<div id="rpsRevealOverlay" class="celebration-overlay rps-reveal-overlay hidden" role="dialog" aria-modal="true" aria-live="assertive" aria-label="猜拳結果揭曉">
+  <div class="celebration-card rps-reveal-card">
+    <div class="celebration-kicker">✊ ✨ ✌️</div>
+    <h2 class="rps-reveal-title">猜拳結果揭曉！</h2>
+    <div id="rpsRevealRoundTitle" class="celebration-sub">第 1 局</div>
+    <div id="rpsRevealCountdown" class="rps-reveal-countdown">準備好了嗎？</div>
+    <div class="rps-reveal-versus">
+      <div class="rps-reveal-person">
+        <div id="rpsRevealNameA" class="rps-reveal-name">玩家 A</div>
+        <span id="rpsRevealHandA" class="rps-reveal-hand">✊</span>
+        <div id="rpsRevealMoveA" class="celebration-sub">等待揭曉</div>
+      </div>
+      <div class="rps-reveal-vs">VS</div>
+      <div class="rps-reveal-person">
+        <div id="rpsRevealNameB" class="rps-reveal-name">玩家 B</div>
+        <span id="rpsRevealHandB" class="rps-reveal-hand">✊</span>
+        <div id="rpsRevealMoveB" class="celebration-sub">等待揭曉</div>
+      </div>
+    </div>
+    <div id="rpsRevealOutcome" class="rps-reveal-outcome">雙方出拳中……</div>
+    <button type="button" id="closeRpsReveal">繼續</button>
+  </div>
+</div>
 
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,giftAnimationFrame:null,firstDrawCelebrationShown:false,mainDiceAnimating:false,audioContext:null,musicGain:null,musicTimer:null,musicEnabled:false,musicNextTime:0,musicStep:0,musicNoiseBuffer:null,musicVolume:.30,blindBoxResult:null,blindBoxRolling:false,blindBoxCurrentNumber:null,blindBoxSpinMessage:''};
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,giftAnimationFrame:null,firstDrawCelebrationShown:false,mainDiceAnimating:false,audioContext:null,musicGain:null,musicTimer:null,musicEnabled:false,musicNextTime:0,musicStep:0,musicNoiseBuffer:null,musicVolume:.30,blindBoxResult:null,blindBoxRolling:false,blindBoxCurrentNumber:null,blindBoxSpinMessage:'',rpsRevealInitialized:false,rpsRevealCursor:{},rpsRevealQueue:[],rpsRevealPlaying:false,rpsRevealTimers:[]};
   const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
   const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
   function showFirstDrawCelebration(player){
@@ -430,6 +466,108 @@ button:disabled{opacity:.5;cursor:not-allowed}
     show('eventResultCelebration',true);
   }
   $('closeEventResultCelebration').addEventListener('click',()=>show('eventResultCelebration',false));
+
+  const rpsMoveDisplay={
+    rock:{icon:'✊',label:'石頭'},
+    paper:{icon:'✋',label:'布'},
+    scissors:{icon:'✌️',label:'剪刀'}
+  };
+  function clearRpsRevealTimers(){
+    state.rpsRevealTimers.forEach(timer=>window.clearTimeout(timer));
+    state.rpsRevealTimers=[];
+  }
+  function closeRpsRevealAndContinue(){
+    clearRpsRevealTimers();
+    show('rpsRevealOverlay',false);
+    state.rpsRevealPlaying=false;
+    playNextRpsReveal();
+  }
+  function playNextRpsReveal(){
+    if(state.rpsRevealPlaying||!state.rpsRevealQueue.length)return;
+    const entry=state.rpsRevealQueue.shift();
+    const round=entry.round||{};
+    const moves=Array.isArray(round.moves)?round.moves:[];
+    if(moves.length<2){playNextRpsReveal();return;}
+    state.rpsRevealPlaying=true;
+    const first=moves[0],second=moves[1];
+    const firstMove=rpsMoveDisplay[first.move]||{icon:'✊',label:String(first.move||'未知')};
+    const secondMove=rpsMoveDisplay[second.move]||{icon:'✊',label:String(second.move||'未知')};
+    $('rpsRevealRoundTitle').textContent='第 '+(round.round||entry.roundIndex||1)+' 局｜'+(entry.event?.description||'聖誕惡魔王');
+    $('rpsRevealNameA').textContent=first.display_id||'玩家 A';
+    $('rpsRevealNameB').textContent=second.display_id||'玩家 B';
+    $('rpsRevealHandA').textContent='✊';
+    $('rpsRevealHandB').textContent='✊';
+    $('rpsRevealHandA').classList.add('is-shaking');
+    $('rpsRevealHandB').classList.add('is-shaking');
+    $('rpsRevealMoveA').textContent='等待揭曉';
+    $('rpsRevealMoveB').textContent='等待揭曉';
+    $('rpsRevealOutcome').textContent='';
+    $('rpsRevealCountdown').textContent='準備好了嗎？';
+    show('rpsRevealOverlay',true);
+    state.rpsRevealTimers.push(window.setTimeout(()=>$('rpsRevealCountdown').textContent='3',450));
+    state.rpsRevealTimers.push(window.setTimeout(()=>$('rpsRevealCountdown').textContent='2',950));
+    state.rpsRevealTimers.push(window.setTimeout(()=>$('rpsRevealCountdown').textContent='1',1450));
+    state.rpsRevealTimers.push(window.setTimeout(()=>{
+      $('rpsRevealCountdown').textContent='開！';
+      $('rpsRevealHandA').classList.remove('is-shaking');
+      $('rpsRevealHandB').classList.remove('is-shaking');
+      $('rpsRevealHandA').textContent=firstMove.icon;
+      $('rpsRevealHandB').textContent=secondMove.icon;
+      $('rpsRevealMoveA').textContent=firstMove.label;
+      $('rpsRevealMoveB').textContent=secondMove.label;
+      $('rpsRevealHandA').classList.remove('result-pop');
+      $('rpsRevealHandB').classList.remove('result-pop');
+      void $('rpsRevealHandA').offsetWidth;
+      $('rpsRevealHandA').classList.add('result-pop');
+      $('rpsRevealHandB').classList.add('result-pop');
+      $('rpsRevealOutcome').textContent=round.tie
+        ?'🤝 平手！雙方重新猜拳。'
+        :('🏆 '+(round.winner_display_id||'勝方')+' 獲勝！'+(round.loser_display_id?round.loser_display_id+' 接續下一回合。':''));
+    },1950));
+    state.rpsRevealTimers.push(window.setTimeout(()=>{
+      show('rpsRevealOverlay',false);
+      state.rpsRevealPlaying=false;
+      playNextRpsReveal();
+    },7100));
+  }
+  $('closeRpsReveal').addEventListener('click',closeRpsRevealAndContinue);
+
+  function updateRpsRevealQueue(snapshot){
+    const entries=[];
+    (snapshot.events||[]).forEach(event=>{
+      const rounds=event.result?.rps_rounds;
+      if(!Array.isArray(rounds))return;
+      rounds.forEach((round,index)=>{
+        if(Array.isArray(round.moves)&&round.moves.length>=2){
+          entries.push({event,round,roundIndex:index+1,roundNumber:Number(round.round||index+1)});
+        }
+      });
+    });
+    entries.sort((a,b)=>{
+      const timeA=Date.parse(a.event.created_at||'')||0;
+      const timeB=Date.parse(b.event.created_at||'')||0;
+      return timeA-timeB||a.roundNumber-b.roundNumber;
+    });
+    if(!state.rpsRevealInitialized){
+      entries.forEach(entry=>{
+        const id=String(entry.event.id);
+        state.rpsRevealCursor[id]=Math.max(Number(state.rpsRevealCursor[id]||0),entry.roundNumber);
+      });
+      state.rpsRevealInitialized=true;
+      return;
+    }
+    const newEntries=[];
+    entries.forEach(entry=>{
+      const id=String(entry.event.id);
+      const last=Number(state.rpsRevealCursor[id]||0);
+      if(entry.roundNumber>last)newEntries.push(entry);
+      state.rpsRevealCursor[id]=Math.max(last,entry.roundNumber);
+    });
+    if(newEntries.length){
+      state.rpsRevealQueue.push(...newEntries);
+      playNextRpsReveal();
+    }
+  }
 
   // Original synthesized holiday party loop; no external music file or copyrighted recording.
   function ensureMusicEngine(){
@@ -1233,6 +1371,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
   function render(snapshot){
     const previousSnapshot=state.snapshot;
     state.snapshot=snapshot;
+    updateRpsRevealQueue(snapshot);
     renderDiagnostics();
     if(previousSnapshot?.status==='paired'
        &&snapshot.status==='playing'
