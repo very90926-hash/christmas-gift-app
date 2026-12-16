@@ -414,19 +414,40 @@ button:disabled{opacity:.5;cursor:not-allowed}
   function showEventResultCelebration(event,players){
     if(!event)return;
     const eventType=Number(event.event_type||0);
-    const playerById=new Map((players||[]).map(player=>[String(player.id),player]));
-    const actorPlayer=playerById.get(String(event.actor_player_id||''));
+    // Prefer the complete player records from the room snapshot. Event-level
+    // target_players can be lightweight records containing names but no numbers.
+    const fullPlayers=(Array.isArray(players)&&players.length)
+      ?players
+      :(state.snapshot?.players||[]);
+    const playerById=new Map(fullPlayers.map(player=>[String(player.id),player]));
+    const resolvePlayer=(id,record)=>{
+      const recordId=id??record?.id??record?.player_id;
+      const byId=recordId!=null?playerById.get(String(recordId)):null;
+      if(byId)return byId;
+      const displayId=record?.display_id;
+      if(displayId){
+        const byName=fullPlayers.find(player=>String(player.display_id)===String(displayId));
+        if(byName)return byName;
+      }
+      return record||null;
+    };
+    const actorPlayer=resolvePlayer(event.actor_player_id,{
+      display_id:event.actor_display_id
+    });
     const actorName=event.actor_display_id||actorPlayer?.display_id||'本回合玩家';
+    const targetRecords=Array.isArray(event.target_players)?event.target_players:[];
     const targetIds=Array.isArray(event.target_player_ids)
-      ?event.target_player_ids.map(String)
-      :(event.target_players||[]).map(player=>String(player.id||''));
-    const targets=(event.target_players||[]).length
-      ?event.target_players
-      :targetIds.map(id=>playerById.get(id)).filter(Boolean);
+      ?event.target_player_ids
+      :targetRecords.map(player=>player.id??player.player_id).filter(id=>id!=null);
+    const targets=targetIds.length
+      ?targetIds.map((id,index)=>resolvePlayer(id,targetRecords[index])).filter(Boolean)
+      :targetRecords.map(record=>resolvePlayer(record.id??record.player_id,record)).filter(Boolean);
     const playerLabel=(player,fallback='其他玩家')=>player
       ?player.display_id+'（'+(player.selected_number??'?')+' 號）'
       :fallback;
-    const actorLabel=actorPlayer?playerLabel(actorPlayer):actorName;
+    const actorLabel=actorPlayer?.selected_number!=null
+      ?playerLabel(actorPlayer)
+      :actorPlayer?.display_id||actorName;
     const dice=eventType>=1&&eventType<=6?eventType:0;
     $('eventResultKicker').textContent='🎲 '+(diceFaces[dice]||'🎲')+' '+(dice?dice+' 點':'')+' ✨ 🎁';
     $('eventResultTitle').textContent='事件結果已確認！';
