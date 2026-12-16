@@ -71,6 +71,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .event-box{background:#10251f;border:1px solid #426454;border-radius:12px;padding:14px;margin-top:12px}
 .event-box h3{font-size:17px;margin:0 0 8px;color:#f0d58d}
 .diag-panel{background:#10251f;border:1px dashed #8b7650;border-radius:12px;padding:12px;margin-top:12px}
+.diag-panel summary{cursor:pointer;color:#f0d58d;font-weight:750;list-style:none}
+.diag-panel summary::-webkit-details-marker{display:none}
+.diag-panel summary:before{content:"＋";display:inline-block;margin-right:8px}
+.diag-panel[open] summary:before{content:"－"}
 .diag-entry{border-top:1px solid #355744;padding:9px 0;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
 .diag-entry:first-child{border-top:0}
 .diag-entry.error{color:#ffd0c8}
@@ -86,14 +90,29 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .rps-grid button{margin:0;padding:14px 6px;font-size:16px}
 .history-list{display:grid;gap:7px;margin-top:10px;max-height:230px;overflow:auto}
 .history-item{background:#10251f;border:1px solid #355744;border-radius:9px;padding:9px;font-size:13px;color:var(--muted)}
+.celebration-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 50% 35%,#315f48ed,#07150ff2 72%);overflow:hidden;animation:celebrationFade .35s ease-out}
+.celebration-overlay.hidden{display:none!important}
+.celebration-card{position:relative;z-index:2;width:min(520px,94vw);padding:34px 24px;text-align:center;border:1px solid #d8b76a;border-radius:24px;background:linear-gradient(145deg,#214638,#10251f);box-shadow:0 20px 70px #0009;animation:celebrationPop .75s cubic-bezier(.18,.85,.25,1.2)}
+.celebration-kicker{font-size:42px;letter-spacing:8px;animation:celebrationGlow 1.5s ease-in-out infinite alternate}
+.celebration-card h2{font-size:clamp(25px,5vw,36px);color:#f0d58d;margin:16px 0 8px}
+.celebration-player{font-size:clamp(25px,6vw,42px);font-weight:900;color:#fff;margin:10px 0}
+.celebration-sub{font-size:15px;color:#c0d2c6}
+.celebration-particle{position:absolute;top:-12%;font-size:clamp(20px,4vw,34px);animation:celebrationFall var(--fall-duration,3s) linear var(--fall-delay,0s) forwards;left:var(--fall-x,50%);pointer-events:none}
+@keyframes celebrationFade{from{opacity:0}to{opacity:1}}
+@keyframes celebrationPop{0%{opacity:0;transform:translateY(32px) scale(.78)}70%{opacity:1;transform:translateY(-5px) scale(1.04)}100%{transform:translateY(0) scale(1)}}
+@keyframes celebrationGlow{from{transform:scale(.94);filter:drop-shadow(0 0 2px #f0d58d)}to{transform:scale(1.08);filter:drop-shadow(0 0 16px #f0d58d)}}
+@keyframes celebrationFall{0%{transform:translate3d(0,-5vh,0) rotate(0);opacity:0}10%{opacity:1}100%{transform:translate3d(var(--fall-drift,20px),115vh,0) rotate(600deg);opacity:0}}
 .gift-board-layout{display:grid;grid-template-columns:minmax(245px,310px) minmax(0,1fr);gap:14px;align-items:start}
 .gift-roster{display:grid;gap:7px;max-height:680px;overflow:auto}
 .gift-roster-item{background:#10251f;border:1px solid #355744;border-radius:10px;padding:9px;font-size:13px;line-height:1.55}
 .gift-roster-item strong{color:#f0d58d;display:block}
 .gift-roster-item small{color:var(--muted);display:block}
-.seat-map-scroll{overflow-x:auto;background:#10251f;border:1px solid #355744;border-radius:12px;padding:8px}
-#seatMapSvg{display:block;width:100%;min-width:600px;height:auto}
-.seat-map-legend{font-size:12px;color:var(--muted);line-height:1.6;margin:8px 0}
+.seat-map-scroll{overflow-x:auto;background:#10251f;border:1px solid #55745f;border-radius:12px;padding:10px}
+#seatMapSvg{display:block;width:100%;min-width:850px;height:auto}
+.seat-map-legend{font-size:13px;color:var(--muted);line-height:1.7;margin:9px 0}
+.gift-seat-icon{font-size:36px;filter:drop-shadow(0 2px 5px #0009)}
+.gift-moving-icon{font-size:39px;filter:drop-shadow(0 3px 7px #000b)}
+.gift-route-line{fill:none;stroke:#d8b76a;stroke-width:3;stroke-dasharray:9 8;opacity:.72}
 @media(max-width:760px){.gift-board-layout{grid-template-columns:1fr}.gift-roster{max-height:310px}}
 @media(max-width:520px){.game-hero{grid-template-columns:1fr auto}.game-current{font-size:19px}.dice-face{font-size:40px}.event-actions button{min-width:100%}.rps-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){body{padding:12px}.card{padding:17px}.numbers{grid-template-columns:repeat(4,1fr)}.players{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:360px}.player{padding:8px}.player small{font-size:12px}#qr{flex-basis:148px;width:148px;height:148px}.seat-list{grid-template-columns:1fr}.seat-card{padding:9px}.stage-actions button{min-width:100%}}
@@ -188,13 +207,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
       </div>
       <div class="stage-note"><span id="hostRandomDiceFace" class="dice-mini">🎲</span><span id="hostRandomDiceResult">任意骰僅供現場娛樂顯示，不會改變目前回合或遊戲資料。</span></div>
     </div>
-    <div class="diag-panel hidden" id="hostDiagnostics">
+    <details class="diag-panel hidden" id="hostDiagnostics">
+      <summary>核准診斷紀錄（需要時點開查看）</summary>
       <div class="diag-actions">
-        <strong>核准診斷紀錄</strong>
         <button type="button" class="secondary" id="copyDiagnostics">複製診斷資料</button>
       </div>
       <div id="diagnosticEntries" class="small">尚無核准紀錄。</div>
-    </div>
+    </details>
     <div id="pendingEventPanel" class="event-box hidden">
       <h3 id="pendingEventTitle">待主持人審核</h3>
       <div id="pendingEventDescription" class="small"></div>
@@ -236,7 +255,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </section>
   <section id="liveGiftBoard" class="stage-card hidden">
     <h2>🪑 座位與即時禮物流向</h2>
-    <p class="stage-note">圓圈代表現場座位；箭頭由原始送禮者指向目前持有人。事件核准後，圖面會隨房間同步更新。</p>
+    <p class="stage-note">每個座位旁的 🎁 代表目前持有的禮物。事件核准時，只有本次交換的禮物會沿座位間移動；動畫結束後只顯示最新位置，不保留舊路徑。</p>
     <div class="gift-board-layout">
       <div>
         <h3>玩家／禮物清單</h3>
@@ -244,8 +263,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
       </div>
       <div>
         <h3>座位圖</h3>
-        <div class="seat-map-scroll"><svg id="seatMapSvg" viewBox="0 0 900 760" role="img" aria-label="玩家圍圈座位與禮物流向圖"></svg></div>
-        <div class="seat-map-legend">箭頭方向：原始禮物 → 目前持有人。數字為目前累積轉手次數。座位圖依已儲存的現場座位順序排列。</div>
+        <div class="seat-map-scroll"><svg id="seatMapSvg" viewBox="0 0 1100 900" role="img" aria-label="玩家圍圈座位與禮物流向圖"></svg></div>
+        <div class="seat-map-legend">🎁 代表目前持有的禮物；禮物說明與完整持有人資訊請看左側清單。座位圖依已儲存的現場座位順序排列。</div>
       </div>
     </div>
   </section>
@@ -261,13 +280,46 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div id="roomStatus" class="status">等待房間資料…</div>
 </section>
 </main>
+<div id="firstDrawCelebration" class="celebration-overlay hidden" role="dialog" aria-live="polite" aria-label="第一位玩家抽選結果">
+  <div class="celebration-card">
+    <div class="celebration-kicker">🎄 ✨ 🎁</div>
+    <h2>第一位玩家誕生！</h2>
+    <div id="firstDrawPlayerName" class="celebration-player"></div>
+    <div id="firstDrawPlayerNumber" class="celebration-sub"></div>
+    <div class="celebration-sub" style="margin-top:12px">聖誕交換禮物大作戰，正式開始！</div>
+    <button type="button" id="closeFirstDrawCelebration">開始遊戲</button>
+  </div>
+</div>
 
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[]};
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,firstDrawCelebrationShown:false};
   const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
   const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
+  function showFirstDrawCelebration(player){
+    if(!player||state.firstDrawCelebrationShown)return;
+    state.firstDrawCelebrationShown=true;
+    $('firstDrawPlayerName').textContent=player.display_id;
+    $('firstDrawPlayerNumber').textContent='抽中 '+(player.selected_number??'?')+' 號｜恭喜成為第一位行動玩家！';
+    const overlay=$('firstDrawCelebration');
+    overlay.querySelectorAll('.celebration-particle').forEach(el=>el.remove());
+    const symbols=['🎁','❄️','✨','⭐','🎄','🔔','🦌'];
+    for(let i=0;i<26;i++){
+      const particle=document.createElement('span');
+      particle.className='celebration-particle';
+      particle.textContent=symbols[i%symbols.length];
+      particle.style.setProperty('--fall-x',(Math.random()*100)+'%');
+      particle.style.setProperty('--fall-delay',(Math.random()*.85)+'s');
+      particle.style.setProperty('--fall-duration',(2.3+Math.random()*1.4)+'s');
+      particle.style.setProperty('--fall-drift',((Math.random()-.5)*180)+'px');
+      overlay.appendChild(particle);
+    }
+    show('firstDrawCelebration',true);
+    window.setTimeout(()=>show('firstDrawCelebration',false),5200);
+  }
+  $('closeFirstDrawCelebration').addEventListener('click',()=>show('firstDrawCelebration',false));
+
   function animateDie(element,duration=920){
     return new Promise(resolve=>{
       if(!element){resolve();return;}
@@ -676,7 +728,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
     if(!players.length||!gifts.length){root.innerHTML='';svg.innerHTML='';return;}
 
     const giftByOwner=new Map();
-    gifts.forEach(g=>giftByOwner.set(String(g.gift_owner_player_id),g));
+    const giftByHolder=new Map();
+    gifts.forEach(g=>{
+      giftByOwner.set(String(g.gift_owner_player_id),g);
+      giftByHolder.set(String(g.current_holder_player_id),g);
+    });
+
     root.innerHTML='';
     players.forEach((p,index)=>{
       const gift=giftByOwner.get(String(p.id));
@@ -685,9 +742,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
       const title=document.createElement('strong');
       title.textContent='座位 '+(p.seat_order??index+1)+'｜'+p.display_id+'（'+(p.selected_number??'?')+' 號）';
       const holder=document.createElement('small');
-      holder.textContent=gift
-        ?'🎁 目前持有人：'+gift.current_holder_display_id
-        :'🎁 目前持有人：尚無資料';
+      holder.textContent=gift?'🎁 目前持有人：'+gift.current_holder_display_id:'🎁 目前持有人：尚無資料';
       item.append(title,holder);
       const descriptions=[p.gift_description_1,p.gift_description_2,p.gift_description_3].map(v=>(v||'').trim()).filter(Boolean);
       if(descriptions.length){
@@ -707,6 +762,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
       root.appendChild(item);
     });
 
+    const latestCompleted=(snapshot.events||[]).find(e=>e.status==='completed')||null;
+    if(state.giftMapRoom!==snapshot.room_code){
+      state.giftMapRoom=snapshot.room_code;
+      state.lastVisualEventId=latestCompleted?.id||null;
+      state.visualEvent=null;
+    }else if(latestCompleted&&latestCompleted.id!==state.lastVisualEventId){
+      state.lastVisualEventId=latestCompleted.id;
+      state.visualEvent=latestCompleted;
+    }
+
     const NS='http://www.w3.org/2000/svg';
     const make=(tag,attrs,parent)=>{
       const el=document.createElementNS(NS,tag);
@@ -715,59 +780,106 @@ button:disabled{opacity:.5;cursor:not-allowed}
       return el;
     };
     svg.innerHTML='';
-    const defs=make('defs',{},svg);
-    const cx=450,cy=380,radius=285,nodeRadius=38;
-    make('circle',{cx,cy,r:radius,fill:'none',stroke:'#426454','stroke-width':2,'stroke-dasharray':'5 7'},svg);
+    const cx=550,cy=450,radius=330,nodeRadius=49,giftOffset=72;
+    make('circle',{cx,cy,r:radius,fill:'none',stroke:'#426454','stroke-width':3,'stroke-dasharray':'7 9'},svg);
     const positions=new Map();
     players.forEach((p,index)=>{
       const angle=(Math.PI*2*index/players.length)-Math.PI/2;
-      positions.set(String(p.id),{x:cx+Math.cos(angle)*radius,y:cy+Math.sin(angle)*radius});
+      positions.set(String(p.id),{x:cx+Math.cos(angle)*radius,y:cy+Math.sin(angle)*radius,ux:Math.cos(angle),uy:Math.sin(angle)});
+    });
+    const iconPos=id=>{
+      const pos=positions.get(String(id));
+      return pos?{x:pos.x+pos.ux*giftOffset,y:pos.y+pos.uy*giftOffset}:null;
+    };
+
+    let movements=[];
+    const eventToAnimate=state.visualEvent;
+    if(eventToAnimate&&eventToAnimate.id===latestCompleted?.id&&snapshot.status==='playing'){
+      const type=Number(eventToAnimate.event_type);
+      if(type===4){
+        players.forEach((p,index)=>{
+          if(players.length<2)return;
+          const destination=players[(index+3)%players.length];
+          movements.push({from:String(p.id),to:String(destination.id)});
+        });
+      }else{
+        let participants=[];
+        if(type===6){
+          participants=(eventToAnimate.target_player_ids||[]).map(String);
+        }else if([1,2,3,5].includes(type)){
+          participants=[String(eventToAnimate.actor_player_id),(eventToAnimate.target_player_ids||[]).map(String)[0]].filter(Boolean);
+        }
+        if(participants.length===2&&participants[0]!==participants[1]){
+          movements.push({from:participants[0],to:participants[1]});
+          movements.push({from:participants[1],to:participants[0]});
+        }
+      }
+    }
+    // Consume the one-shot visual event so polling will not replay old routes.
+    state.visualEvent=null;
+
+    const animatedDestinations=new Set(movements.map(m=>m.to));
+    players.forEach(p=>{
+      const held=giftByHolder.get(String(p.id));
+      if(!held||animatedDestinations.has(String(p.id)))return;
+      const pos=iconPos(p.id);
+      const icon=make('text',{x:pos.x,y:pos.y+12,'text-anchor':'middle',class:'gift-seat-icon'},svg);
+      icon.textContent='🎁';
+      const title=make('title',{},icon);
+      title.textContent=held.gift_owner_display_id+' 的禮物，目前由 '+p.display_id+' 持有';
     });
 
-    // Draw gift paths first so the player nodes remain readable above them.
-    gifts.forEach((g,index)=>{
-      const from=positions.get(String(g.gift_owner_player_id));
-      const to=positions.get(String(g.current_holder_player_id));
-      if(!from||!to||String(g.gift_owner_player_id)===String(g.current_holder_player_id))return;
+    movements.forEach((movement,index)=>{
+      const from=iconPos(movement.from),to=iconPos(movement.to);
+      if(!from||!to)return;
       const dx=to.x-from.x,dy=to.y-from.y;
-      const len=Math.hypot(dx,dy)||1;
-      const sx=from.x+(dx/len)*(nodeRadius+3);
-      const sy=from.y+(dy/len)*(nodeRadius+3);
-      const ex=to.x-(dx/len)*(nodeRadius+nodeRadius/2);
-      const ey=to.y-(dy/len)*(nodeRadius+nodeRadius/2);
-      const midx=(sx+ex)/2,midy=(sy+ey)/2;
-      const bend=(index%2===0?1:-1)*Math.min(34,Math.max(12,players.length*1.2));
-      const perpX=-dy/len,perpY=dx/len;
-      const controlX=midx+perpX*bend,controlY=midy+perpY*bend;
-      const d='M '+sx+' '+sy+' Q '+controlX+' '+controlY+' '+ex+' '+ey;
-      make('path',{d,fill:'none',stroke:'#d8b76a','stroke-width':2,opacity:.48,'stroke-dasharray':'5 7'},svg);
-      const giftIcon=make('text',{x:(sx+2*controlX+ex)/4,y:(sy+2*controlY+ey)/4+7,'text-anchor':'middle','font-size':25},svg);
-      giftIcon.textContent='🎁';
-      const giftTitle=make('title',{},giftIcon);
-      giftTitle.textContent=g.gift_owner_display_id+' 的禮物，目前由 '+g.current_holder_display_id+' 持有';
+      const length=Math.hypot(dx,dy)||1;
+      const perpendicular={x:-dy/length,y:dx/length};
+      const bend=(index%2===0?1:-1)*Math.min(105,Math.max(38,players.length*4));
+      let control={x:(from.x+to.x)/2+perpendicular.x*bend,y:(from.y+to.y)/2+perpendicular.y*bend};
+      if(movement.from===movement.to){
+        const pos=positions.get(movement.from);
+        control={x:from.x-pos.uy*92,y:from.y+pos.ux*92};
+      }
+      const path='M '+from.x+' '+from.y+' Q '+control.x+' '+control.y+' '+to.x+' '+to.y;
+      make('path',{d:path,class:'gift-route-line'},svg);
+      const icon=make('text',{x:from.x,y:from.y,'text-anchor':'middle',class:'gift-moving-icon'},svg);
+      icon.textContent='🎁';
+      const title=make('title',{},icon);
+      title.textContent='🎁 從座位 '+(players.find(p=>String(p.id)===movement.from)?.seat_order??'?')+' 傳送至座位 '+(players.find(p=>String(p.id)===movement.to)?.seat_order??'?');
+      const motion=make('animateMotion',{path,dur:'2.15s',fill:'freeze',rotate:'auto'},icon);
+      if(typeof motion.beginElement==='function')motion.beginElement();
     });
 
     players.forEach((p,index)=>{
       const pos=positions.get(String(p.id));
       const group=make('g',{},svg);
-      make('circle',{cx:pos.x,cy:pos.y,r:nodeRadius,fill:'#214638',stroke:'#d8b76a','stroke-width':2},group);
-      const seat=make('text',{x:pos.x,y:pos.y-13,'text-anchor':'middle',fill:'#f0d58d','font-size':11,'font-weight':700},group);
+      make('circle',{cx:pos.x,cy:pos.y,r:nodeRadius,fill:'#214638',stroke:'#d8b76a','stroke-width':3},group);
+      const seat=make('text',{x:pos.x,y:pos.y-17,'text-anchor':'middle',fill:'#f0d58d','font-size':15,'font-weight':800},group);
       seat.textContent='座位 '+(p.seat_order??index+1);
-      const name=make('text',{x:pos.x,y:pos.y+3,'text-anchor':'middle',fill:'#f7f3e9','font-size':11},group);
-      name.textContent=p.display_id.length>7?p.display_id.slice(0,6)+'…':p.display_id;
-      const number=make('text',{x:pos.x,y:pos.y+18,'text-anchor':'middle',fill:'#c0d2c6','font-size':10},group);
+      const name=make('text',{x:pos.x,y:pos.y+5,'text-anchor':'middle',fill:'#f7f3e9','font-size':15,'font-weight':700},group);
+      name.textContent=p.display_id.length>8?p.display_id.slice(0,7)+'…':p.display_id;
+      const number=make('text',{x:pos.x,y:pos.y+26,'text-anchor':'middle',fill:'#c0d2c6','font-size':14},group);
       number.textContent=(p.selected_number??'?')+' 號';
     });
 
     const center=make('g',{},svg);
-    const count=make('text',{x:cx,y:cy-5,'text-anchor':'middle',fill:'#f0d58d','font-size':22,'font-weight':800},center);
+    const count=make('text',{x:cx,y:cy-8,'text-anchor':'middle',fill:'#f0d58d','font-size':28,'font-weight':800},center);
     count.textContent=players.length+' 位玩家';
-    const status=make('text',{x:cx,y:cy+20,'text-anchor':'middle',fill:'#c0d2c6','font-size':12},center);
-    status.textContent='即時禮物流向';
+    const status=make('text',{x:cx,y:cy+22,'text-anchor':'middle',fill:'#c0d2c6','font-size':16},center);
+    status.textContent=movements.length?'🎁 禮物傳送中':'目前禮物位置';
   }
   function render(snapshot){
+    const previousSnapshot=state.snapshot;
     state.snapshot=snapshot;
     renderDiagnostics();
+    if(previousSnapshot?.status==='paired'
+       &&snapshot.status==='playing'
+       &&snapshot.game_state?.first_player_selected
+       &&!state.firstDrawCelebrationShown){
+      const firstPlayer=(snapshot.players||[]).find(p=>String(p.id)===String(snapshot.game_state.first_player_id));
+      showFirstDrawCelebration(firstPlayer);
+    }
     const players=snapshot.players||[];
     syncSeatOrder(snapshot);
     show('hostStagePanel',state.role==='host'&&snapshot.status==='lobby');
