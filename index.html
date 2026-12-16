@@ -49,7 +49,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .seat-info{min-width:0;flex:1}.seat-info strong,.seat-info small{display:block;overflow-wrap:anywhere}.seat-info small{color:var(--muted);font-size:12px}
 .seat-moves{display:flex;gap:4px}.seat-moves button{margin:0;padding:6px 9px;background:#315b49;color:var(--cream);font-size:13px}
 .stage-actions{display:flex;gap:10px;flex-wrap:wrap}.stage-actions button{flex:1;min-width:190px}
-.stage-note{font-size:13px;color:var(--muted);line-height:1.6;margin:8px 0}
+.stage-note{font-size:13px;color:var(--muted);line-height:1.6;margin:8px 0}.stage-note.error{color:#ffd0c8}
 .group-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
 .group-card{background:#10251f;border:1px solid #426454;border-radius:12px;padding:13px}
 .group-card strong{color:#f0d58d}.group-card p{margin:7px 0 0;color:var(--muted);font-size:14px;line-height:1.65}
@@ -177,6 +177,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <button id="rollEvent" class="wide">🎲 擲事件骰</button>
       <div id="targetSelectionPanel" class="hidden">
         <div class="stage-note" id="targetSelectionTitle"></div>
+        <div class="stage-note" id="targetValidationMessage"></div>
         <div class="target-grid" id="targetChoices"></div>
         <button id="submitTargets" class="wide" disabled>確認選擇對象</button>
       </div>
@@ -211,7 +212,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],rpsMessage:'',hostRandomDice:null};
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null};
   const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
   const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
 
@@ -365,6 +366,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
       show('retryGiftInit',state.role==='host'&&snapshot.status==='paired');
     }
   }
+  function validateDevilKingTargets(snapshot,targetIds){
+    if(!Array.isArray(targetIds)||targetIds.length!==2)return {ok:false,message:'請選擇兩位不同的交換對象。'};
+    const gifts=snapshot?.gift_ownership||[];
+    const giftHeldByA=gifts.find(g=>String(g.current_holder_player_id)===String(targetIds[0]));
+    const giftHeldByB=gifts.find(g=>String(g.current_holder_player_id)===String(targetIds[1]));
+    if(!giftHeldByA||!giftHeldByB)return {ok:false,message:'目前無法確認兩位玩家的禮物持有狀態，請重新整理後再選擇。'};
+    if(String(giftHeldByB.gift_owner_player_id)===String(targetIds[0])||String(giftHeldByA.gift_owner_player_id)===String(targetIds[1])){
+      return {ok:false,message:'這組交換會讓其中一人拿回自己的原始禮物，請保留第一位對象並重新選擇另一位玩家。'};
+    }
+    return {ok:true,message:''};
+  }
   const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場大風吹',5:'聖誕盲盒',6:'聖誕大魔王'};
   const diceFaces={1:'⚀',2:'⚁',3:'⚂',4:'⚃',5:'⚄',6:'⚅'};
   function renderGame(snapshot){
@@ -440,8 +452,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
         const expected=pendingRollType===3?1:2;
         $('targetSelectionTitle').textContent=(pendingRollType===3
           ?'指定搶奪：選擇一位玩家，核准後你會與對方交換禮物。'
-          :'聖誕大魔王：選擇兩位其他玩家，核准後雙方先交換禮物，再進行手機猜拳。')
+          :'聖誕大魔王：選擇兩位其他玩家，核准後雙方先交換禮物，再進行手機猜拳；若交換後有人拿回自己的原始禮物，系統會要求重新選擇。')
           +'（已選 '+state.selectedTargetIds.length+' / '+expected+'）';
+        const selectedPairCheck=pendingRollType===6&&state.selectedTargetIds.length===2
+          ?validateDevilKingTargets(snapshot,state.selectedTargetIds):{ok:true,message:''};
+        if(!selectedPairCheck.ok&&!state.targetValidationMessage)state.targetValidationMessage=selectedPairCheck.message;
+        $('targetValidationMessage').textContent=state.targetValidationMessage||'';
+        $('targetValidationMessage').className='stage-note'+(state.targetValidationMessage?' error':'');
         $('targetChoices').innerHTML='';
         players.filter(p=>p.id!==state.playerId).forEach(p=>{
           const button=document.createElement('button');
@@ -450,15 +467,32 @@ button:disabled{opacity:.5;cursor:not-allowed}
           button.textContent=p.display_id+'（'+(p.selected_number??'?')+' 號）';
           button.disabled=state.busy;
           button.addEventListener('click',()=>{
-            if(state.selectedTargetIds.includes(p.id))state.selectedTargetIds=state.selectedTargetIds.filter(id=>id!==p.id);
-            else if(state.selectedTargetIds.length<expected)state.selectedTargetIds.push(p.id);
+            if(state.selectedTargetIds.includes(p.id)){
+              state.selectedTargetIds=state.selectedTargetIds.filter(id=>id!==p.id);
+              state.targetValidationMessage='';
+            }else if(state.selectedTargetIds.length<expected){
+              if(pendingRollType===6&&state.selectedTargetIds.length===1){
+                const candidate=[state.selectedTargetIds[0],p.id];
+                const validation=validateDevilKingTargets(state.snapshot,candidate);
+                if(!validation.ok){
+                  state.targetValidationMessage=validation.message;
+                  renderGame(state.snapshot);
+                  return;
+                }
+              }
+              state.selectedTargetIds.push(p.id);
+              state.targetValidationMessage='';
+            }
             renderGame(state.snapshot);
           });
           $('targetChoices').appendChild(button);
         });
-        $('submitTargets').disabled=state.busy||state.selectedTargetIds.length!==expected;
+        const currentPairCheck=pendingRollType===6&&state.selectedTargetIds.length===2
+          ?validateDevilKingTargets(snapshot,state.selectedTargetIds):{ok:true,message:''};
+        $('submitTargets').disabled=state.busy||state.selectedTargetIds.length!==expected||!currentPairCheck.ok;
       }else{
         state.selectedTargetIds=[];
+        state.targetValidationMessage='';
       }
 
       show('rpsPanel',rpsInProgress);
@@ -605,7 +639,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     state.busy=true;$('rollEvent').disabled=true;
     try{
       const result=await rpc('v3_player_roll_event',{p_room_code:state.roomCode,p_player_id:state.playerId,p_player_token:state.playerToken});
-      if(result.requires_targets){state.selectedTargetIds=[];state.rpsMessage='';}
+      if(result.requires_targets){state.selectedTargetIds=[];state.targetValidationMessage='';state.rpsMessage='';}
     }catch(error){state.rpsMessage='擲骰失敗：'+error.message;}
     finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
   });
@@ -618,8 +652,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
     try{
       await rpc('v3_player_submit_event_targets',{p_room_code:state.roomCode,p_player_id:state.playerId,p_player_token:state.playerToken,p_target_player_ids:state.selectedTargetIds});
       state.selectedTargetIds=[];
+      state.targetValidationMessage='';
       state.rpsMessage='已送出交換對象，等待主持人審核。';
-    }catch(error){state.rpsMessage='送出失敗：'+error.message;}
+    }catch(error){
+      state.targetValidationMessage='送出失敗：'+error.message+'。請檢查對象後再試一次。';
+    }
     finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
   });
   document.querySelectorAll('#rpsPanel [data-move]').forEach(button=>{
