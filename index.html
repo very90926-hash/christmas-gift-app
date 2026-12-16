@@ -863,7 +863,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
         const dx=to.x-from.x,dy=to.y-from.y;
         const length=Math.hypot(dx,dy)||1;
         const perpendicular={x:-dy/length,y:dx/length};
-        const bend=(index%2===0?1:-1)*Math.min(125,Math.max(68,players.length*7));
+        const bend=Math.min(125,Math.max(68,players.length*7));
         let control={x:(from.x+to.x)/2+perpendicular.x*bend,y:(from.y+to.y)/2+perpendicular.y*bend};
         if(movement.from===movement.to){
           const pos=positions.get(movement.from);
@@ -904,7 +904,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     const count=make('text',{x:cx,y:cy-8,'text-anchor':'middle',fill:'#f0d58d','font-size':28,'font-weight':800},center);
     count.textContent=players.length+' 位玩家';
     const status=make('text',{x:cx,y:cy+22,'text-anchor':'middle',fill:'#c0d2c6','font-size':16},center);
-    status.textContent=movements.length?'🎁 禮物持續移動中':'目前禮物位置';
+    status.textContent=movements.length?'🎁 '+movements.length+' 份禮物持續移動中':'目前禮物位置';
   }
   function startGiftAnimation(tracks){
     if(!tracks.length)return;
