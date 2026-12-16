@@ -987,7 +987,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
         const line=document.createElement('p');
         line.className=animateReveal?'gift-reveal-item':'';
         if(animateReveal)line.style.setProperty('--reveal-delay',(260+index*115)+'ms');
-        line.textContent='目前拿著 '+g.gift_owner_display_id+' 的禮物：'+g.current_holder_display_id;
+        line.textContent=g.current_holder_display_id+' 目前拿著 '+g.gift_owner_display_id+' 的禮物';
         $('giftOwnership').appendChild(line);
       });
       if(animateReveal)state.giftRevealAnimatedRoom=snapshot.room_code;
@@ -1274,12 +1274,9 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
     show('liveGiftBoard',players.length>0&&gifts.length>0&&['paired','playing','finished'].includes(snapshot.status));
     if(!players.length||!gifts.length){root.innerHTML='';svg.innerHTML='';return;}
 
-    const giftByOwner=new Map();
+    const playerById=new Map(players.map(p=>[String(p.id),p]));
     const giftByHolder=new Map();
-    gifts.forEach(g=>{
-      giftByOwner.set(String(g.gift_owner_player_id),g);
-      giftByHolder.set(String(g.current_holder_player_id),g);
-    });
+    gifts.forEach(g=>giftByHolder.set(String(g.current_holder_player_id),g));
 
     root.innerHTML='';
     players.forEach((p,index)=>{
@@ -1291,7 +1288,8 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       const holder=document.createElement('small');
       holder.textContent=gift?'🎁 目前拿著 '+gift.gift_owner_display_id+' 的禮物':'🎁 目前沒有拿著其他玩家的禮物';
       item.append(title,holder);
-      const descriptions=[p.gift_description_1,p.gift_description_2,p.gift_description_3].map(v=>(v||'').trim()).filter(Boolean);
+      const giftOwner=gift?playerById.get(String(gift.gift_owner_player_id)):null;
+      const descriptions=giftOwner?[giftOwner.gift_description_1,giftOwner.gift_description_2,giftOwner.gift_description_3].map(v=>(v||'').trim()).filter(Boolean):[];
       if(descriptions.length){
         descriptions.forEach((desc,i)=>{
           const note=document.createElement('small');
