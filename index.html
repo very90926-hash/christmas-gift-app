@@ -327,6 +327,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
         ?'座位順序已儲存。確認無誤後，可鎖定報名並開始隨機配對。'
         :'拖曳或使用箭頭調整順序，再按「儲存座位順序」。報名仍會開放，直到開始配對。';
   }
+  function playersCount(snapshot){return (snapshot.players||[]).length;}
   function renderPairing(snapshot){
     const groups=snapshot.pairing_groups||[],gifts=snapshot.gift_ownership||[];
     $('pairingSummary').textContent=groups.length+' 個配對組別｜'+(snapshot.players||[]).length+' 位玩家｜房間狀態：'+snapshot.status;
@@ -347,8 +348,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
         line.textContent=g.gift_owner_display_id+' 的禮物 → '+g.current_holder_display_id+'（已轉手 '+g.transfer_count+' 次）';
         $('giftOwnership').appendChild(line);
       });
+      if(snapshot.status==='playing'&&playersCount(snapshot)===3){
+        const note=document.createElement('p');
+        note.textContent='提示：目前只有 3 位玩家，大風吹左傳 3 位會繞完整圈，因此禮物持有人看起來不變；本次仍計為每份禮物轉手 1 次。';
+        note.className='stage-note';
+        $('giftOwnership').appendChild(note);
+      }
       show('giftOwnership',true);
-      $('giftInitStatus').textContent='初始禮物已完成分配。';
+      $('giftInitStatus').textContent=snapshot.status==='playing'
+        ?'目前顯示的是最新禮物持有人及各份禮物的轉手次數。'
+        :'初始禮物已完成分配。';
       show('retryGiftInit',false);
     }else{
       show('giftOwnership',false);
