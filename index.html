@@ -294,7 +294,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,firstDrawCelebrationShown:false,mainDiceAnimating:false};
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,giftAnimationFrame:null,firstDrawCelebrationShown:false,mainDiceAnimating:false};
   const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
   const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
   function showFirstDrawCelebration(player){
@@ -785,11 +785,18 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
       return pos?{x:pos.x+pos.ux*giftOffset,y:pos.y+pos.uy*giftOffset}:null;
     };
 
+    // Stop the previous event's frame loop only when this map actually changes.
+    if(state.giftAnimationFrame!==null){
+      cancelAnimationFrame(state.giftAnimationFrame);
+      state.giftAnimationFrame=null;
+    }
+
     let movements=[];
     const eventToAnimate=state.visualEvent;
+    const eventType=Number(eventToAnimate?.event_type||0);
     if(eventToAnimate&&eventToAnimate.id===latestCompleted?.id){
-      const type=Number(eventToAnimate.event_type);
-      if(type===4){
+      if(eventType===4){
+        // Big Wind: all gifts move three seats in the same direction.
         players.forEach((p,index)=>{
           if(players.length<2)return;
           const destination=players[(index+3)%players.length];
@@ -797,9 +804,9 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
         });
       }else{
         let participants=[];
-        if(type===6){
+        if(eventType===6){
           participants=(eventToAnimate.target_player_ids||[]).map(String);
-        }else if([1,2,3,5].includes(type)){
+        }else if([1,2,3,5].includes(eventType)){
           participants=[String(eventToAnimate.actor_player_id),(eventToAnimate.target_player_ids||[]).map(String)[0]].filter(Boolean);
         }
         if(participants.length===2&&participants[0]!==participants[1]){
@@ -808,12 +815,11 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
         }
       }
     }
-    // Keep this event's route active. It is replaced only when a newer event is approved.
 
-    const animatedDestinations=new Set(movements.map(m=>m.to));
+    const animatedPlayers=new Set(movements.flatMap(m=>[m.from,m.to]));
     players.forEach(p=>{
       const held=giftByHolder.get(String(p.id));
-      if(!held||animatedDestinations.has(String(p.id)))return;
+      if(!held||animatedPlayers.has(String(p.id)))return;
       const pos=iconPos(p.id);
       const icon=make('text',{x:pos.x,y:pos.y+12,'text-anchor':'middle',class:'gift-seat-icon'},svg);
       icon.textContent='🎁';
@@ -821,27 +827,66 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
       title.textContent=held.gift_owner_display_id+' 的禮物，目前由 '+p.display_id+' 持有';
     });
 
-    movements.forEach((movement,index)=>{
-      const from=iconPos(movement.from),to=iconPos(movement.to);
-      if(!from||!to)return;
-      const dx=to.x-from.x,dy=to.y-from.y;
-      const length=Math.hypot(dx,dy)||1;
-      const perpendicular={x:-dy/length,y:dx/length};
-      const bend=(index%2===0?1:-1)*Math.min(105,Math.max(38,players.length*4));
-      let control={x:(from.x+to.x)/2+perpendicular.x*bend,y:(from.y+to.y)/2+perpendicular.y*bend};
-      if(movement.from===movement.to){
-        const pos=positions.get(movement.from);
-        control={x:from.x-pos.uy*92,y:from.y+pos.ux*92};
-      }
-      const path='M '+from.x+' '+from.y+' Q '+control.x+' '+control.y+' '+to.x+' '+to.y;
-      make('path',{d:path,class:'gift-route-line'},svg);
-      const icon=make('text',{x:from.x,y:from.y,'text-anchor':'middle',class:'gift-moving-icon'},svg);
-      icon.textContent='🎁';
-      const title=make('title',{},icon);
-      title.textContent='🎁 從座位 '+(players.find(p=>String(p.id)===movement.from)?.seat_order??'?')+' 傳送至座位 '+(players.find(p=>String(p.id)===movement.to)?.seat_order??'?');
-      const motion=make('animateMotion',{path,dur:'4.2s',keyPoints:'0;1;0',keyTimes:'0;0.5;1',calcMode:'linear',repeatCount:'indefinite',rotate:'auto'},icon);
-      if(typeof motion.beginElement==='function')motion.beginElement();
-    });
+    const animationTracks=[];
+    if(eventType===4&&movements.length===players.length&&players.length>0){
+      // A single circular track prevents ten individual paths from crossing
+      // and keeps all ten gift icons evenly spaced and visible.
+      const orbitRadius=radius+giftOffset;
+      make('circle',{
+        cx,cy,r:orbitRadius,fill:'none',
+        stroke:'#d8b76a','stroke-width':3,
+        'stroke-dasharray':'10 9',opacity:.8,
+        class:'gift-route-line'
+      },svg);
+      const angleStep=(Math.PI*2*3)/players.length;
+      players.forEach((p,index)=>{
+        const startAngle=(Math.PI*2*index/players.length)-Math.PI/2;
+        const icon=make('text',{
+          x:0,y:12,'text-anchor':'middle',class:'gift-moving-icon'
+        },svg);
+        icon.textContent='🎁';
+        const title=make('title',{},icon);
+        title.textContent='🎁 禮物從座位 '+(p.seat_order??index+1)+' 沿圓周大風吹三個座位';
+        animationTracks.push({
+          element:icon,
+          kind:'orbit',
+          cx,cy,
+          radius:orbitRadius,
+          startAngle,
+          angleDelta:angleStep
+        });
+      });
+    }else{
+      movements.forEach((movement,index)=>{
+        const from=iconPos(movement.from),to=iconPos(movement.to);
+        if(!from||!to)return;
+        const dx=to.x-from.x,dy=to.y-from.y;
+        const length=Math.hypot(dx,dy)||1;
+        const perpendicular={x:-dy/length,y:dx/length};
+        const bend=(index%2===0?1:-1)*Math.min(125,Math.max(68,players.length*7));
+        let control={x:(from.x+to.x)/2+perpendicular.x*bend,y:(from.y+to.y)/2+perpendicular.y*bend};
+        if(movement.from===movement.to){
+          const pos=positions.get(movement.from);
+          control={x:from.x-pos.uy*92,y:from.y+pos.ux*92};
+        }
+        const path='M '+from.x+' '+from.y+' Q '+control.x+' '+control.y+' '+to.x+' '+to.y;
+        make('path',{d:path,class:'gift-route-line'},svg);
+        const icon=make('text',{
+          x:0,y:12,'text-anchor':'middle',class:'gift-moving-icon'
+        },svg);
+        icon.textContent='🎁';
+        const title=make('title',{},icon);
+        title.textContent='🎁 從座位 '+(players.find(p=>String(p.id)===movement.from)?.seat_order??'?')+' 傳送至座位 '+(players.find(p=>String(p.id)===movement.to)?.seat_order??'?');
+        animationTracks.push({
+          element:icon,
+          kind:'quadratic',
+          from,
+          control,
+          to
+        });
+      });
+    }
+    startGiftAnimation(animationTracks);
 
     players.forEach((p,index)=>{
       const pos=positions.get(String(p.id));
@@ -861,6 +906,32 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     const status=make('text',{x:cx,y:cy+22,'text-anchor':'middle',fill:'#c0d2c6','font-size':16},center);
     status.textContent=movements.length?'🎁 禮物持續移動中':'目前禮物位置';
   }
+  function startGiftAnimation(tracks){
+    if(!tracks.length)return;
+    const duration=4200;
+    let startedAt=null;
+    const frame=timestamp=>{
+      if(startedAt===null)startedAt=timestamp;
+      const cycle=((timestamp-startedAt)%(duration*2))/duration;
+      const t=cycle<=1?cycle:2-cycle;
+      tracks.forEach(track=>{
+        let x,y;
+        if(track.kind==='orbit'){
+          const angle=track.startAngle+track.angleDelta*t;
+          x=track.cx+Math.cos(angle)*track.radius;
+          y=track.cy+Math.sin(angle)*track.radius;
+        }else{
+          const u=1-t;
+          x=u*u*track.from.x+2*u*t*track.control.x+t*t*track.to.x;
+          y=u*u*track.from.y+2*u*t*track.control.y+t*t*track.to.y;
+        }
+        track.element.setAttribute('transform','translate('+x+' '+y+')');
+      });
+      state.giftAnimationFrame=requestAnimationFrame(frame);
+    };
+    state.giftAnimationFrame=requestAnimationFrame(frame);
+  }
+
   function render(snapshot){
     const previousSnapshot=state.snapshot;
     state.snapshot=snapshot;
