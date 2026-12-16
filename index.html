@@ -65,6 +65,19 @@ button:disabled{opacity:.5;cursor:not-allowed}
 @keyframes resultPop{0%{opacity:.45;transform:translateY(10px) scale(.96)}65%{opacity:1;transform:translateY(-2px) scale(1.025)}100%{transform:translateY(0) scale(1)}}
 .game-hero{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:#10251f;border:1px solid #55745f;border-radius:14px;padding:15px;margin:12px 0}
 .game-current{font-size:22px;font-weight:800;color:#f0d58d}
+.turn-progress{background:#10251f;border:1px solid #426454;border-radius:13px;padding:13px;margin:12px 0}
+.turn-progress-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.turn-progress-count{font-size:20px;font-weight:900;color:#f0d58d;font-variant-numeric:tabular-nums}
+.turn-progress-track{height:9px;border-radius:99px;background:#294238;overflow:hidden;margin:10px 0}
+.turn-progress-fill{height:100%;width:0;background:linear-gradient(90deg,#8fbd84,#d8b76a);border-radius:99px;transition:width .35s ease}
+.turn-progress-roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:7px;margin-top:10px}
+.turn-progress-player{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 9px;border:1px solid #355744;border-radius:9px;background:#19382e;min-width:0;font-size:13px}
+.turn-progress-player strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.turn-progress-player small{flex:0 0 auto;color:#c0d2c6}
+.turn-progress-player.is-done{border-color:#638a67;background:#1e3d2d}
+.turn-progress-player.is-pending{border-color:#b18c48;background:#3b3320}
+.turn-progress-player.is-duplicate{border-color:#a75d53;background:#402923}
+.turn-progress-note{font-size:12px;color:#c0d2c6;line-height:1.55;margin-top:8px}
 .dice-face{font-size:48px;line-height:1;text-align:center;min-width:66px;transform-origin:center}
 .dice-face.is-rolling{animation:diceTumble 3s cubic-bezier(.18,.68,.22,1)}
 @keyframes diceTumble{0%{transform:translateY(0) rotate(0) scale(1)}12%{transform:translateY(-18px) rotate(180deg) scale(1.13)}24%{transform:translateY(3px) rotate(390deg) scale(.96)}38%{transform:translateY(-15px) rotate(650deg) scale(1.1)}52%{transform:translateY(2px) rotate(900deg) scale(.97)}66%{transform:translateY(-11px) rotate(1190deg) scale(1.07)}80%{transform:translateY(1px) rotate(1470deg) scale(.98)}92%{transform:translateY(-4px) rotate(1660deg) scale(1.02)}100%{transform:translateY(0) rotate(1800deg) scale(1)}}
@@ -248,6 +261,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
       </div>
       <div class="dice-face" id="gameDiceFace">🎲</div>
     </div>
+    <section id="turnProgressPanel" class="turn-progress hidden" aria-live="polite">
+      <div class="turn-progress-head">
+        <strong>🎯 本場擲骰進度</strong>
+        <span id="turnProgressCount" class="turn-progress-count">0 / 0 人</span>
+      </div>
+      <div class="turn-progress-track"><div id="turnProgressFill" class="turn-progress-fill"></div></div>
+      <div id="turnProgressRoster" class="turn-progress-roster"></div>
+      <div id="turnProgressNote" class="turn-progress-note"></div>
+    </section>
     <div id="hostGameControls" class="hidden">
       <div class="game-controls">
         <button id="drawFirstPlayer">🎯 抽出第一位玩家</button>
@@ -979,6 +1001,51 @@ button:disabled{opacity:.5;cursor:not-allowed}
   }
 const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場大風吹',5:'聖誕盲盒',6:'聖誕大魔王'};
   const diceFaces={1:'⚀',2:'⚁',3:'⚂',4:'⚃',5:'⚄',6:'⚅'};
+  function renderTurnProgress(snapshot){
+    const panel=$('turnProgressPanel');
+    const players=(snapshot.players||[]).filter(player=>player.is_active!==false);
+    const events=snapshot.events||[];
+    if(!players.length||!['playing','finished'].includes(snapshot.status)){
+      show('turnProgressPanel',false);
+      return;
+    }
+    const rollTypes=new Set([1,2,3,4,5,6]);
+    const completedCounts=new Map();
+    events.forEach(event=>{
+      if(event.status!=='completed'||!rollTypes.has(Number(event.event_type)))return;
+      const id=String(event.actor_player_id||'');
+      if(id)completedCounts.set(id,(completedCounts.get(id)||0)+1);
+    });
+    const pending=snapshot.pending_event;
+    const pendingId=pending?.actor_player_id?String(pending.actor_player_id):'';
+    const completedIds=new Set([...completedCounts.entries()].filter(([,count])=>count>0).map(([id])=>id));
+    const completed=players.filter(player=>completedIds.has(String(player.id))).length;
+    const percent=Math.round(completed/players.length*100);
+    $('turnProgressCount').textContent=completed+' / '+players.length+' 人';
+    $('turnProgressFill').style.width=percent+'%';
+    const roster=$('turnProgressRoster');
+    roster.innerHTML='';
+    players.slice().sort((a,b)=>(a.seat_order??999)-(b.seat_order??999)).forEach(player=>{
+      const count=completedCounts.get(String(player.id))||0;
+      const isPending=String(player.id)===pendingId;
+      const item=document.createElement('div');
+      item.className='turn-progress-player'+(count>1?' is-duplicate':count===1?' is-done':isPending?' is-pending':'');
+      const name=document.createElement('strong');
+      name.textContent=player.display_id+'（'+(player.selected_number??'?')+'號）';
+      const status=document.createElement('small');
+      status.textContent=count>1?'重複 '+count+' 次':count===1?'✓ 已完成':isPending?'待核准':'未擲骰';
+      item.append(name,status);
+      roster.appendChild(item);
+    });
+    const duplicatePlayers=[...completedCounts.entries()].filter(([,count])=>count>1).length;
+    $('turnProgressNote').textContent=duplicatePlayers
+      ?'目前有 '+duplicatePlayers+' 位玩家被計入多次完成；此區依已核准事件統計。'
+      :completed===players.length
+        ?'🎄 全部玩家都已完成一次擲骰。'
+        :'統計已核准完成的事件；待審核或已退回的事件不計入完成。';
+    show('turnProgressPanel',true);
+  }
+
   function renderGame(snapshot){
     const active=['paired','playing','finished'].includes(snapshot.status);
     show('gamePanel',active);
@@ -991,6 +1058,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     const pendingRollType=Number(gs.pending_roll_event_type||0);
     const rpsParticipants=pendingRps?.participants||[];
     const rpsInProgress=!!pendingRps;
+    renderTurnProgress(snapshot);
     $('gameTurn').textContent=snapshot.status==='paired'
       ?'配對完成｜等待主持人抽出第一位玩家'
       :'第 '+Number(gs.turn_number||0)+' 回合';
