@@ -55,9 +55,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .group-card strong{color:#f0d58d}.group-card p{margin:7px 0 0;color:var(--muted);font-size:14px;line-height:1.65}
 .gift-lines{margin-top:12px;padding:13px;border-radius:12px;background:#10251f;border:1px solid #355744}
 .gift-lines p{margin:5px 0;font-size:14px}
+.reveal-card,.gift-reveal-item{opacity:0;transform:translateY(14px) scale(.985);animation:giftReveal .62s cubic-bezier(.2,.75,.25,1) forwards;animation-delay:var(--reveal-delay,0ms)}
+@keyframes giftReveal{to{opacity:1;transform:translateY(0) scale(1)}}
+.result-pop{animation:resultPop .7s cubic-bezier(.2,.8,.2,1)}
+@keyframes resultPop{0%{opacity:.45;transform:translateY(10px) scale(.96)}65%{opacity:1;transform:translateY(-2px) scale(1.025)}100%{transform:translateY(0) scale(1)}}
 .game-hero{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;background:#10251f;border:1px solid #55745f;border-radius:14px;padding:15px;margin:12px 0}
 .game-current{font-size:22px;font-weight:800;color:#f0d58d}
-.dice-face{font-size:48px;line-height:1;text-align:center;min-width:66px}
+.dice-face{font-size:48px;line-height:1;text-align:center;min-width:66px;transform-origin:center}
+.dice-face.is-rolling{animation:diceTumble .92s cubic-bezier(.25,.7,.2,1)}
+@keyframes diceTumble{0%{transform:translateY(0) rotate(0) scale(1)}18%{transform:translateY(-15px) rotate(95deg) scale(1.12)}38%{transform:translateY(2px) rotate(210deg) scale(.96)}58%{transform:translateY(-10px) rotate(330deg) scale(1.08)}78%{transform:translateY(1px) rotate(485deg) scale(.98)}100%{transform:translateY(0) rotate(720deg) scale(1)}}
+.dice-mini{display:inline-block;font-size:19px;vertical-align:middle;margin-right:5px}
+.dice-mini.is-rolling{animation:diceTumble .92s cubic-bezier(.25,.7,.2,1);display:inline-block}
 .game-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
 .game-controls button{width:100%;margin:0}
 .event-box{background:#10251f;border:1px solid #426454;border-radius:12px;padding:14px;margin-top:12px}
@@ -155,7 +163,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
         <button id="drawNextPlayer" class="hidden">🎲 主持人抽下一位</button>
         <button id="hostRandomDice" class="secondary">🎲 任意骰（不影響遊戲）</button>
       </div>
-      <div id="hostRandomDiceResult" class="stage-note">任意骰僅供現場娛樂顯示，不會改變目前回合或遊戲資料。</div>
+      <div class="stage-note"><span id="hostRandomDiceFace" class="dice-mini">🎲</span><span id="hostRandomDiceResult">任意骰僅供現場娛樂顯示，不會改變目前回合或遊戲資料。</span></div>
     </div>
     <div id="pendingEventPanel" class="event-box hidden">
       <h3 id="pendingEventTitle">待主持人審核</h3>
@@ -212,9 +220,22 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null};
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null};
   const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
   const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
+  function animateDie(element,duration=920){
+    return new Promise(resolve=>{
+      if(!element){resolve();return;}
+      element.classList.remove('is-rolling');
+      element.textContent='🎲';
+      void element.offsetWidth;
+      element.classList.add('is-rolling');
+      window.setTimeout(()=>{
+        element.classList.remove('is-rolling');
+        resolve();
+      },duration);
+    });
+  }
 
   function initClient(){
     if(!window.SUPABASE_CONFIG?.url || !window.SUPABASE_CONFIG?.publishableKey) throw new Error('找不到 config.js 設定');
@@ -331,10 +352,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
   function playersCount(snapshot){return (snapshot.players||[]).length;}
   function renderPairing(snapshot){
     const groups=snapshot.pairing_groups||[],gifts=snapshot.gift_ownership||[];
+    const animateReveal=snapshot.status==='paired'&&gifts.length>0&&state.giftRevealAnimatedRoom!==snapshot.room_code;
     $('pairingSummary').textContent=groups.length+' 個配對組別｜'+(snapshot.players||[]).length+' 位玩家｜房間狀態：'+snapshot.status;
     $('pairingGroups').innerHTML='';
-    groups.forEach(group=>{
-      const card=document.createElement('div');card.className='group-card';
+    groups.forEach((group,index)=>{
+      const card=document.createElement('div');card.className='group-card'+(animateReveal?' reveal-card':'');
+      if(animateReveal)card.style.setProperty('--reveal-delay',(index*120)+'ms');
       const heading=document.createElement('strong');heading.textContent='第 '+group.group_no+' 組｜'+group.member_count+' 人組';
       const members=document.createElement('p');
       members.textContent=(group.members||[]).map((m,i)=>(i+1)+'. '+m.display_id+'（'+m.selected_number+' 號）').join('　');
@@ -342,13 +365,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
     });
     $('giftOwnership').innerHTML='';
     if(gifts.length){
-      const title=document.createElement('strong');title.textContent=(snapshot.status==='playing'?'目前禮物持有狀態':'初始禮物分配');
+      const title=document.createElement('strong');title.textContent=(snapshot.status==='playing'?'目前禮物持有狀態':'🎁 初始禮物揭曉');
       $('giftOwnership').appendChild(title);
-      gifts.forEach(g=>{
+      gifts.forEach((g,index)=>{
         const line=document.createElement('p');
+        line.className=animateReveal?'gift-reveal-item':'';
+        if(animateReveal)line.style.setProperty('--reveal-delay',(260+index*115)+'ms');
         line.textContent=g.gift_owner_display_id+' 的禮物 → '+g.current_holder_display_id+'（已轉手 '+g.transfer_count+' 次）';
         $('giftOwnership').appendChild(line);
       });
+      if(animateReveal)state.giftRevealAnimatedRoom=snapshot.room_code;
       if(snapshot.status==='playing'&&playersCount(snapshot)===3){
         const note=document.createElement('p');
         note.textContent='提示：目前只有 3 位玩家，大風吹左傳 3 位會繞完整圈，因此禮物持有人看起來不變；本次仍計為每份禮物轉手 1 次。';
@@ -397,6 +423,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
     $('gameCurrent').textContent=current
       ?'目前玩家：'+current.display_id+'（'+(current.selected_number??'?')+' 號）'
       :'目前沒有輪到玩家擲骰';
+    const currentId=gs.current_player_id||null;
+    if(currentId&&currentId!==state.lastDisplayedCurrentPlayerId){
+      const currentEl=$('gameCurrent');
+      currentEl.classList.remove('result-pop');
+      void currentEl.offsetWidth;
+      currentEl.classList.add('result-pop');
+      window.setTimeout(()=>currentEl.classList.remove('result-pop'),760);
+      state.lastDisplayedCurrentPlayerId=currentId;
+    }else if(!currentId){
+      state.lastDisplayedCurrentPlayerId=null;
+    }
     const dice=Number(gs.last_dice||0);
     $('gameLastDice').textContent=dice
       ?'最近一次事件骰：'+dice+' 點｜'+(eventNames[dice]||'未知事件')
@@ -616,7 +653,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
     if(state.busy||state.role!=='host')return;
     state.busy=true;$('drawFirstPlayer').disabled=true;
     try{
+      const animation=animateDie($('gameDiceFace'));
       const result=await rpc('v3_host_draw_first_player',{p_room_code:state.roomCode,p_host_token:state.hostToken});
+      await animation;
       setStatus('roomStatus','第一位玩家：'+result.display_id+'（'+result.selected_number+' 號）','ok');
     }catch(error){setStatus('roomStatus','抽選失敗：'+error.message,'error');}
     finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
@@ -625,20 +664,32 @@ button:disabled{opacity:.5;cursor:not-allowed}
     if(state.busy||state.role!=='host')return;
     state.busy=true;$('drawNextPlayer').disabled=true;
     try{
+      const animation=animateDie($('gameDiceFace'));
       const result=await rpc('v3_host_draw_next_player',{p_room_code:state.roomCode,p_host_token:state.hostToken});
+      await animation;
       setStatus('roomStatus','下一位玩家：'+result.display_id+'（'+result.selected_number+' 號）','ok');
     }catch(error){setStatus('roomStatus','抽選失敗：'+error.message,'error');}
     finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
   });
-  $('hostRandomDice').addEventListener('click',()=>{
-    state.hostRandomDice=1+Math.floor(Math.random()*6);
-    $('hostRandomDiceResult').textContent='任意骰結果：'+state.hostRandomDice+'（'+diceFaces[state.hostRandomDice]+'）｜只供現場娛樂，不會更新遊戲資料。';
+  $('hostRandomDice').addEventListener('click',async()=>{
+    if(state.randomDiceBusy)return;
+    state.randomDiceBusy=true;
+    $('hostRandomDice').disabled=true;
+    const value=1+Math.floor(Math.random()*6);
+    await animateDie($('hostRandomDiceFace'));
+    state.hostRandomDice=value;
+    $('hostRandomDiceFace').textContent=diceFaces[value];
+    $('hostRandomDiceResult').textContent='任意骰結果：'+value+' 點｜只供現場娛樂，不會更新遊戲資料。';
+    state.randomDiceBusy=false;
+    $('hostRandomDice').disabled=false;
   });
   $('rollEvent').addEventListener('click',async()=>{
     if(state.busy||state.role!=='player')return;
     state.busy=true;$('rollEvent').disabled=true;
     try{
+      const animation=animateDie($('gameDiceFace'));
       const result=await rpc('v3_player_roll_event',{p_room_code:state.roomCode,p_player_id:state.playerId,p_player_token:state.playerToken});
+      await animation;
       if(result.requires_targets){state.selectedTargetIds=[];state.targetValidationMessage='';state.rpsMessage='';}
     }catch(error){state.rpsMessage='擲骰失敗：'+error.message;}
     finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
