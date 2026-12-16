@@ -1113,8 +1113,13 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
 
     show('pendingEventPanel',!!pending);
     if(pending){
-      $('pendingEventTitle').textContent='待審核事件：'+(eventNames[pending.event_type]||'未知事件');
-      $('pendingEventDescription').textContent=(pending.actor_display_id||'玩家')+' 擲出 '+pending.event_type+' 點，觸發「'+(pending.description||eventNames[pending.event_type])+'」。';
+      const isRpsSwapRequest=Number(pending.event_type)===6&&pending.result?.rps_stage==='swap_requested';
+      $('pendingEventTitle').textContent=isRpsSwapRequest
+        ?'待審核：猜拳輸家選擇交換'
+        :'待審核事件：'+(eventNames[pending.event_type]||'未知事件');
+      $('pendingEventDescription').textContent=isRpsSwapRequest
+        ?(pending.actor_display_id||'猜拳輸家')+' 已選擇交換禮物，請主持人核准後才會變更禮物持有狀態。'
+        :(pending.actor_display_id||'玩家')+' 擲出 '+pending.event_type+' 點，觸發「'+(pending.description||eventNames[pending.event_type])+'」。';
       const targets=(pending.target_players||[]).map(p=>p.display_id).join('、');
       $('pendingEventTargets').textContent=targets?'交換對象：'+targets:'此事件影響全場玩家的禮物持有狀態。';
       show('pendingEventActions',state.role==='host');
@@ -1880,14 +1885,21 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     },8000);
     try{
       const result=await rpc('v3_host_review_event',{p_room_code:state.roomCode,p_host_token:state.hostToken,p_event_id:eventId,p_approve:approve});
-      if(!approve){
+      if(!approve&&pendingEvent.result?.rps_stage==='swap_requested'){
+        feedback=result.finished
+          ?'猜拳輸家的交換申請已退回；所有玩家都已完成擲骰，遊戲結束。'
+          :'猜拳輸家的交換申請已退回，禮物不變；下一位依固定順位安排。';
+      }else if(!approve){
         feedback='事件已退回，原玩家保留回合。';
       }else if(result.rps_required){
-        feedback='事件核准成功，兩位指定玩家請使用各自手機猜拳。';
+        feedback='事件核准成功，兩位指定玩家請使用各自手機猜拳；猜拳輸家之後可決定是否交換。';
       }else if(result.host_draw_next_required){
-        feedback='大風吹核准成功，禮物已更新。請主持人按「主持人抽下一位」。';
+        feedback='大風吹核准成功，禮物已更新。請主持人按「依固定順位安排下一位」。';
+      }else if(result.finished){
+        feedback='🎄 所有玩家都已完成一次擲骰，遊戲結束！';
       }else{
-        feedback='事件核准成功，下一位由指定玩家繼續。';
+        feedback='事件核准成功，下一位：'+(result.next_display_id||'依固定順位安排')+
+          (result.next_selected_number?'（'+result.next_selected_number+' 號）':'')+'。';
       }
       recordDiagnostic({kind:'ok',phase:label+'成功',eventId,duration:Date.now()-startedAt,message:feedback,extra:'RPC：v3_host_review_event'});
     }catch(error){
