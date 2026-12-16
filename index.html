@@ -1289,7 +1289,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       const title=document.createElement('strong');
       title.textContent='座位 '+(p.seat_order??index+1)+'｜'+p.display_id+'（'+(p.selected_number??'?')+' 號）';
       const holder=document.createElement('small');
-      holder.textContent=gift?'🎁 目前拿著 '+gift.gift_owner_display_id+' 的禮物':'🎁 目前沒有持有禮物';
+      holder.textContent=gift?'🎁 目前拿著：'+gift.gift_owner_display_id+' 的禮物':'🎁 目前沒有持有禮物';
       item.append(title,holder);
       const descriptions=[p.gift_description_1,p.gift_description_2,p.gift_description_3].map(v=>(v||'').trim()).filter(Boolean);
       if(descriptions.length){
