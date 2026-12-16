@@ -294,7 +294,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,firstDrawCelebrationShown:false,mainDiceAnimating:false};
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,firstDrawCelebrationShown:false,mainDiceAnimating:false};
   const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
   const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
   function showFirstDrawCelebration(player){
@@ -744,11 +744,26 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     if(state.giftMapRoom!==snapshot.room_code){
       state.giftMapRoom=snapshot.room_code;
       state.lastVisualEventId=latestCompleted?.id||null;
-      state.visualEvent=null;
+      // The latest approved event is the active visual until another event is approved.
+      state.visualEvent=latestCompleted;
+      state.giftMapSignature=null;
     }else if(latestCompleted&&latestCompleted.id!==state.lastVisualEventId){
       state.lastVisualEventId=latestCompleted.id;
       state.visualEvent=latestCompleted;
     }
+
+    const mapSignature=JSON.stringify({
+      room:snapshot.room_code,
+      status:snapshot.status,
+      event:state.visualEvent?.id||null,
+      players:players.map(p=>[p.id,p.display_id,p.selected_number,p.seat_order]),
+      gifts:gifts.map(g=>[g.gift_owner_player_id,g.current_holder_player_id,g.transfer_count])
+        .sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
+    });
+    // Polling continues every 2.5s. Keep the existing SVG alive unless
+    // the room, seating, gift ownership, or latest approved event changes.
+    if(state.giftMapSignature===mapSignature)return;
+    state.giftMapSignature=mapSignature;
 
     const NS='http://www.w3.org/2000/svg';
     const make=(tag,attrs,parent)=>{
@@ -772,7 +787,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
 
     let movements=[];
     const eventToAnimate=state.visualEvent;
-    if(eventToAnimate&&eventToAnimate.id===latestCompleted?.id&&snapshot.status==='playing'){
+    if(eventToAnimate&&eventToAnimate.id===latestCompleted?.id){
       const type=Number(eventToAnimate.event_type);
       if(type===4){
         players.forEach((p,index)=>{
@@ -793,8 +808,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
         }
       }
     }
-    // Consume the one-shot visual event so polling will not replay old routes.
-    state.visualEvent=null;
+    // Keep this event's route active. It is replaced only when a newer event is approved.
 
     const animatedDestinations=new Set(movements.map(m=>m.to));
     players.forEach(p=>{
@@ -825,7 +839,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
       icon.textContent='🎁';
       const title=make('title',{},icon);
       title.textContent='🎁 從座位 '+(players.find(p=>String(p.id)===movement.from)?.seat_order??'?')+' 傳送至座位 '+(players.find(p=>String(p.id)===movement.to)?.seat_order??'?');
-      const motion=make('animateMotion',{path,dur:'2.15s',fill:'freeze',rotate:'auto'},icon);
+      const motion=make('animateMotion',{path,dur:'4.2s',keyPoints:'0;1;0',keyTimes:'0;0.5;1',calcMode:'linear',repeatCount:'indefinite',rotate:'auto'},icon);
       if(typeof motion.beginElement==='function')motion.beginElement();
     });
 
@@ -845,7 +859,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     const count=make('text',{x:cx,y:cy-8,'text-anchor':'middle',fill:'#f0d58d','font-size':28,'font-weight':800},center);
     count.textContent=players.length+' 位玩家';
     const status=make('text',{x:cx,y:cy+22,'text-anchor':'middle',fill:'#c0d2c6','font-size':16},center);
-    status.textContent=movements.length?'🎁 禮物傳送中':'目前禮物位置';
+    status.textContent=movements.length?'🎁 禮物持續移動中':'目前禮物位置';
   }
   function render(snapshot){
     const previousSnapshot=state.snapshot;
