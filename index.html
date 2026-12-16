@@ -1394,6 +1394,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
         };
         $('blindBoxRollStatus').textContent=state.blindBoxResult.message;
         $('rollBlindBoxDice').textContent='已抽出交換對象';
+        $('rollBlindBoxDice').disabled=true;
       }
     }catch(error){
       state.blindBoxResult=null;
