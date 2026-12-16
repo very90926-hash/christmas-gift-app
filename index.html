@@ -70,6 +70,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .game-controls button{width:100%;margin:0}
 .event-box{background:#10251f;border:1px solid #426454;border-radius:12px;padding:14px;margin-top:12px}
 .event-box h3{font-size:17px;margin:0 0 8px;color:#f0d58d}
+.diag-panel{background:#10251f;border:1px dashed #8b7650;border-radius:12px;padding:12px;margin-top:12px}
+.diag-entry{border-top:1px solid #355744;padding:9px 0;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+.diag-entry:first-child{border-top:0}
+.diag-entry.error{color:#ffd0c8}
+.diag-entry.ok{color:#d4f0d7}
+.diag-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.diag-actions button{margin:4px 0;padding:8px 11px;font-size:12px}
 .event-actions{display:flex;gap:10px;flex-wrap:wrap}
 .event-actions button{flex:1;min-width:120px}
 .target-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:10px 0}
@@ -165,6 +172,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
       </div>
       <div class="stage-note"><span id="hostRandomDiceFace" class="dice-mini">🎲</span><span id="hostRandomDiceResult">任意骰僅供現場娛樂顯示，不會改變目前回合或遊戲資料。</span></div>
     </div>
+    <div class="diag-panel hidden" id="hostDiagnostics">
+      <div class="diag-actions">
+        <strong>核准診斷紀錄</strong>
+        <button type="button" class="secondary" id="copyDiagnostics">複製診斷資料</button>
+      </div>
+      <div id="diagnosticEntries" class="small">尚無核准紀錄。</div>
+    </div>
     <div id="pendingEventPanel" class="event-box hidden">
       <h3 id="pendingEventTitle">待主持人審核</h3>
       <div id="pendingEventDescription" class="small"></div>
@@ -220,7 +234,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null};
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[]};
   const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
   const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
   function animateDie(element,duration=920){
@@ -246,8 +260,47 @@ button:disabled{opacity:.5;cursor:not-allowed}
   }
   async function rpc(name,args){
     const {data,error}=await initClient().rpc(name,args);
-    if(error) throw new Error(error.message || '資料庫呼叫失敗');
+    if(error){
+      const wrapped=new Error(error.message||'資料庫呼叫失敗');
+      wrapped.code=error.code||'';
+      wrapped.details=error.details||'';
+      wrapped.hint=error.hint||'';
+      wrapped.status=error.status||'';
+      wrapped.rpcName=name;
+      throw wrapped;
+    }
     return data;
+  }
+  function recordDiagnostic(entry){
+    state.diagnostics.unshift({...entry,time:new Date().toLocaleString('zh-TW',{hour12:false})});
+    state.diagnostics=state.diagnostics.slice(0,8);
+    renderDiagnostics();
+  }
+  function renderDiagnostics(){
+    show('hostDiagnostics',state.role==='host');
+    const root=$('diagnosticEntries');
+    if(!root)return;
+    root.innerHTML='';
+    if(!state.diagnostics.length){
+      root.textContent='尚無核准紀錄。若核准失敗或等待過久，這裡會保留事件 ID 與錯誤資訊。';
+      return;
+    }
+    state.diagnostics.forEach(entry=>{
+      const item=document.createElement('div');
+      item.className='diag-entry '+(entry.kind||'');
+      item.textContent=[
+        entry.time,
+        entry.phase||'核准操作',
+        entry.eventId?'事件 ID：'+entry.eventId:'',
+        entry.duration?'耗時：'+entry.duration+' ms':'',
+        entry.code?'錯誤代碼：'+entry.code:'',
+        entry.message?'訊息：'+entry.message:'',
+        entry.details?'Details：'+entry.details:'',
+        entry.hint?'Hint：'+entry.hint:'',
+        entry.extra?'補充：'+entry.extra:''
+      ].filter(Boolean).join('\n');
+      root.appendChild(item);
+    });
   }
   function persist(){
     sessionStorage.setItem('gift_v3_session',JSON.stringify({roomCode:state.roomCode,hostToken:state.hostToken,playerId:state.playerId,playerToken:state.playerToken,role:state.role}));
@@ -566,6 +619,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   }
   function render(snapshot){
     state.snapshot=snapshot;
+    renderDiagnostics();
     const players=snapshot.players||[];
     syncSeatOrder(snapshot);
     show('hostStagePanel',state.role==='host'&&snapshot.status==='lobby');
@@ -726,12 +780,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
   });
   async function reviewPendingEvent(approve){
     if(state.busy||state.role!=='host')return;
-    const eventId=state.snapshot?.pending_event?.id;
+    const pendingEvent=state.snapshot?.pending_event;
+    const eventId=pendingEvent?.id;
     if(!eventId){
       await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));
       return;
     }
     const label=approve?'核准並執行':'退回';
+    const startedAt=Date.now();
+    let slowTimer=null;
     let feedback='';
     let feedbackType='ok';
     state.busy=true;
@@ -739,6 +796,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
     $('pendingEventStatus').textContent=approve
       ?'正在送出核准指令，請勿重複點擊…'
       :'正在送出退回指令，請勿重複點擊…';
+    recordDiagnostic({
+      phase:label+'請求已送出',
+      eventId,
+      extra:'房間：'+state.roomCode+'｜事件類型：'+(pendingEvent.event_type??'未知')+'｜玩家：'+(pendingEvent.actor_display_id||pendingEvent.actor_player_id||'未知')
+    });
+    slowTimer=window.setTimeout(()=>{
+      const message='核准請求已等待超過 8 秒，尚未收到資料庫回應。請勿重複點擊；若仍未完成，請複製診斷資料。';
+      $('pendingEventStatus').textContent=message;
+      recordDiagnostic({kind:'error',phase:'請求等待逾時警示',eventId,duration:Date.now()-startedAt,message});
+    },8000);
     try{
       const result=await rpc('v3_host_review_event',{p_room_code:state.roomCode,p_host_token:state.hostToken,p_event_id:eventId,p_approve:approve});
       if(!approve){
@@ -750,10 +817,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
       }else{
         feedback='事件核准成功，下一位由指定玩家繼續。';
       }
+      recordDiagnostic({kind:'ok',phase:label+'成功',eventId,duration:Date.now()-startedAt,message:feedback,extra:'RPC：v3_host_review_event'});
     }catch(error){
       feedback=label+'失敗：'+error.message;
       feedbackType='error';
+      recordDiagnostic({
+        kind:'error',phase:label+'失敗',eventId,duration:Date.now()-startedAt,
+        code:error.code,message:error.message,details:error.details,hint:error.hint,
+        extra:'RPC：'+(error.rpcName||'v3_host_review_event')+(error.status?'｜HTTP '+error.status:'')
+      });
     }finally{
+      if(slowTimer)window.clearTimeout(slowTimer);
       state.busy=false;
       try{
         await refresh();
@@ -766,6 +840,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
   }
   $('approveEvent').addEventListener('click',()=>reviewPendingEvent(true));
   $('rejectEvent').addEventListener('click',()=>reviewPendingEvent(false));
+  $('copyDiagnostics').addEventListener('click',async()=>{
+    const payload=JSON.stringify({roomCode:state.roomCode,diagnostics:state.diagnostics},null,2);
+    try{
+      await navigator.clipboard.writeText(payload);
+      setStatus('roomStatus','已複製核准診斷資料；其中不包含主持人憑證。','ok');
+    }catch(_){
+      setStatus('roomStatus','無法自動複製診斷資料，請檢查瀏覽器剪貼簿權限。','error');
+    }
+  });
   $('saveSeatOrder').addEventListener('click',async()=>{
     if(state.busy||!state.snapshot||state.role!=='host')return;
     state.busy=true;setStatus('seatActionStatus','正在儲存座位順序…');
