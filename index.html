@@ -631,11 +631,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
     if(state.busy||state.role!=='host')return;
     const eventId=state.snapshot?.pending_event?.id;
     if(!eventId){
-      $('pendingEventStatus').textContent='目前沒有待審核事件，正在重新整理狀態…';
       await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));
       return;
     }
     const label=approve?'核准並執行':'退回';
+    let feedback='';
+    let feedbackType='ok';
     state.busy=true;
     $('approveEvent').disabled=true;$('rejectEvent').disabled=true;
     $('pendingEventStatus').textContent=approve
@@ -644,25 +645,26 @@ button:disabled{opacity:.5;cursor:not-allowed}
     try{
       const result=await rpc('v3_host_review_event',{p_room_code:state.roomCode,p_host_token:state.hostToken,p_event_id:eventId,p_approve:approve});
       if(!approve){
-        $('pendingEventStatus').textContent='事件已退回，原玩家保留回合。';
+        feedback='事件已退回，原玩家保留回合。';
       }else if(result.rps_required){
-        $('pendingEventStatus').textContent='事件核准成功，兩位指定玩家請使用各自手機猜拳。';
+        feedback='事件核准成功，兩位指定玩家請使用各自手機猜拳。';
       }else if(result.host_draw_next_required){
-        $('pendingEventStatus').textContent='大風吹核准成功，禮物已移動。請主持人抽選下一位玩家。';
+        feedback='大風吹核准成功，禮物已更新。請主持人按「主持人抽下一位」。';
       }else{
-        $('pendingEventStatus').textContent='事件核准成功，下一位由指定玩家繼續。';
+        feedback='事件核准成功，下一位由指定玩家繼續。';
       }
-      setStatus('roomStatus',$('pendingEventStatus').textContent,'ok');
     }catch(error){
-      $('pendingEventStatus').textContent=label+'失敗：'+error.message;
-      setStatus('roomStatus',$('pendingEventStatus').textContent,'error');
+      feedback=label+'失敗：'+error.message;
+      feedbackType='error';
     }finally{
       state.busy=false;
-      try{await refresh();}
-      catch(error){
-        $('pendingEventStatus').textContent='資料庫操作已回應，但畫面同步失敗：'+error.message;
-        setStatus('roomStatus',$('pendingEventStatus').textContent,'error');
+      try{
+        await refresh();
+      }catch(error){
+        feedback+=(feedback?'｜':'')+'畫面同步失敗：'+error.message;
+        feedbackType='error';
       }
+      setStatus('roomStatus',feedback,feedbackType);
     }
   }
   $('approveEvent').addEventListener('click',()=>reviewPendingEvent(true));
