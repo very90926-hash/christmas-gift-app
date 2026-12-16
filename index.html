@@ -273,7 +273,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     <div id="hostGameControls" class="hidden">
       <div class="game-controls">
         <button id="drawFirstPlayer">🎯 抽出第一位玩家</button>
-        <button id="drawNextPlayer" class="hidden">🎲 主持人抽下一位</button>
+        <button id="drawNextPlayer" class="hidden">🎲 依固定順位安排下一位</button>
         <button id="hostRandomDice" class="secondary">🎲 任意骰（不影響遊戲）</button>
       </div>
       <div class="stage-note"><span id="hostRandomDiceFace" class="dice-mini">🎲</span><span id="hostRandomDiceResult">任意骰僅供現場娛樂顯示，不會改變目前回合或遊戲資料。</span></div>
@@ -1037,13 +1037,20 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     $('turnProgressFill').style.width=percent+'%';
     const roster=$('turnProgressRoster');
     roster.innerHTML='';
-    players.slice().sort((a,b)=>(a.seat_order??999)-(b.seat_order??999)).forEach(player=>{
+    const turnOrder=snapshot.game_state?.turn_order||[];
+    const turnIndex=new Map(turnOrder.map((id,index)=>[String(id),index]));
+    players.slice().sort((a,b)=>{
+      const ai=turnIndex.has(String(a.id))?turnIndex.get(String(a.id)):Number.MAX_SAFE_INTEGER;
+      const bi=turnIndex.has(String(b.id))?turnIndex.get(String(b.id)):Number.MAX_SAFE_INTEGER;
+      return ai-bi||(a.seat_order??999)-(b.seat_order??999);
+    }).forEach(player=>{
       const count=completedCounts.get(String(player.id))||0;
       const isPending=String(player.id)===pendingId;
       const item=document.createElement('div');
       item.className='turn-progress-player'+(count>1?' is-duplicate':count===1?' is-done':isPending?' is-pending':'');
       const name=document.createElement('strong');
-      name.textContent=player.display_id+'（'+(player.selected_number??'?')+'號）';
+      const queueNumber=(turnIndex.get(String(player.id))??-1)+1;
+      name.textContent=(queueNumber>0?'#'+queueNumber+' ':'')+player.display_id+'（'+(player.selected_number??'?')+'號）';
       const status=document.createElement('small');
       status.textContent=count>1?'重複 '+count+' 次':count===1?'✓ 已完成':isPending?(pendingRollId===String(player.id)?'選擇事件對象':'待核准'):'未擲骰';
       item.append(name,status);
@@ -1054,7 +1061,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
       ?'目前有 '+duplicatePlayers+' 位玩家被計入多次完成；此區依已核准事件統計。'
       :completed===players.length
         ?'🎄 全部玩家都已完成一次擲骰。'
-        :'統計已核准完成的事件；待審核或已退回的事件不計入完成。';
+        :'固定隨機順位已建立；事件指定對象若尚未擲骰會優先，若已完成則依此順位尋找下一位。待審核或已退回的事件不計入完成。';
     show('turnProgressPanel',true);
   }
 
@@ -1145,8 +1152,8 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
         $('targetSelectionTitle').textContent=isBlindBox
           ?'聖誕盲盒：請開始 1～19 號碼跑馬燈，抽到自己或空號會自動重抽。'
           :(pendingRollType===3
-            ?'指定搶奪：選擇一位玩家，核准後你會與對方交換禮物。'
-            :'聖誕大魔王：選擇兩位其他玩家，核准後雙方先交換禮物，再進行手機猜拳。')
+            ?'指定交換：選擇一位玩家，核准後你會與對方交換禮物。'
+            :'聖誕惡魔王：選擇兩位其他玩家進行猜拳；猜拳輸家可自行決定是否交換禮物。')
           +'（已選 '+state.selectedTargetIds.length+' / '+expected+'）';
         $('targetValidationMessage').textContent=state.targetValidationMessage||'';
         $('targetValidationMessage').className='stage-note'+(state.targetValidationMessage?' error':'');
