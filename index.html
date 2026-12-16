@@ -123,6 +123,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
       <input id="joinCode" maxlength="8" placeholder="輸入主持人提供的代碼" autocomplete="off">
       <label for="displayId">玩家 ID／暱稱</label>
       <input id="displayId" maxlength="24" placeholder="最多 24 個字元" autocomplete="nickname">
+      <p class="small" style="margin:12px 0 4px">🎁 自己準備的禮物說明（皆可留白，最多三段自由描述）</p>
+      <label for="giftDescription1">禮物說明 1（選填）</label>
+      <textarea id="giftDescription1" rows="2" placeholder="例如：外觀、用途、線索或任何想說的話"></textarea>
+      <label for="giftDescription2">禮物說明 2（選填）</label>
+      <textarea id="giftDescription2" rows="2" placeholder="自由填寫，也可以留白"></textarea>
+      <label for="giftDescription3">禮物說明 3（選填）</label>
+      <textarea id="giftDescription3" rows="2" placeholder="自由填寫，也可以留白"></textarea>
       <button class="wide" id="joinRoom">加入房間</button>
     </div>
   </div>
@@ -640,7 +647,21 @@ button:disabled{opacity:.5;cursor:not-allowed}
         const actor=event.actor_display_id||'主持人';
         const target=(event.target_players||[]).map(p=>p.display_id).join('、');
         const time=event.created_at?new Date(event.created_at).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}):'';
-        item.textContent=time+'｜'+actor+'｜'+(event.description||eventNames[event.event_type]||'事件')+(target?'｜對象：'+target:'')+'｜'+status;
+        const heading=document.createElement('div');
+        heading.textContent=time+'｜'+actor+'｜'+(event.description||eventNames[event.event_type]||'事件')+(target?'｜對象：'+target:'')+'｜'+status;
+        item.appendChild(heading);
+        const rounds=event.result?.rps_rounds;
+        if(Array.isArray(rounds)&&rounds.length){
+          const moveNames={rock:'✊ 石頭',paper:'✋ 布',scissors:'✌️ 剪刀'};
+          rounds.forEach(round=>{
+            const detail=document.createElement('div');
+            detail.style.marginTop='6px';
+            const moves=(round.moves||[]).map(m=>(m.display_id||'玩家')+' '+(moveNames[m.move]||m.move)).join('｜');
+            const outcome=round.tie?'平手，重新猜拳':((round.winner_display_id||'玩家')+' 獲勝；'+(round.loser_display_id||'玩家')+' 接續');
+            detail.textContent='🎮 第 '+round.round+' 局：'+moves+' → '+outcome;
+            item.appendChild(detail);
+          });
+        }
         $('eventHistory').appendChild(item);
       });
     }
@@ -810,13 +831,33 @@ button:disabled{opacity:.5;cursor:not-allowed}
   });
   $('joinRoom').addEventListener('click',async()=>{
     const code=$('joinCode').value.trim().toUpperCase(),display=$('displayId').value.trim();
+    const descriptions=[
+      $('giftDescription1').value.trim(),
+      $('giftDescription2').value.trim(),
+      $('giftDescription3').value.trim()
+    ];
     if(!code||!display){setStatus('homeStatus','請輸入房間代碼及玩家 ID。','error');return;}
     $('joinRoom').disabled=true;setStatus('homeStatus','正在加入房間…');
     try{
       const data=await rpc('v3_join_room',{p_room_code:code,p_display_id:display});
       if(!data?.player_id||!data?.player_token) throw new Error('加入房間回傳格式不正確');
       Object.assign(state,{roomCode:code,hostToken:null,playerId:data.player_id,playerToken:data.player_token,role:'player'});
-      persist();await enterRoom();
+      persist();
+      let descriptionWarning='';
+      try{
+        await rpc('v3_update_gift_descriptions',{
+          p_room_code:code,
+          p_player_id:data.player_id,
+          p_player_token:data.player_token,
+          p_description_1:descriptions[0],
+          p_description_2:descriptions[1],
+          p_description_3:descriptions[2]
+        });
+      }catch(saveError){
+        descriptionWarning='禮物說明儲存失敗：'+saveError.message;
+      }
+      await enterRoom();
+      if(descriptionWarning)setStatus('roomStatus',descriptionWarning+'。請保留此裝置登入狀態並聯絡主持人。','error');
     }catch(error){setStatus('homeStatus','加入失敗：'+error.message,'error');}
     finally{$('joinRoom').disabled=false;}
   });
