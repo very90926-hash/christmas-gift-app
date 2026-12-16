@@ -29,8 +29,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .roomcode{font-size:30px;letter-spacing:5px;font-weight:850;color:#f0d58d}
 .hidden{display:none!important}
 .pill{display:inline-block;border:1px solid var(--line);padding:5px 10px;border-radius:99px;color:var(--muted);font-size:13px}
-.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:9px;margin-top:12px}
-.player{background:#10251f;border:1px solid #355744;border-radius:11px;padding:11px}
+.players{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:9px;margin-top:12px;max-height:340px;overflow-y:auto;padding:2px 6px 2px 0;overscroll-behavior:contain}
+.player{background:#10251f;border:1px solid #355744;border-radius:11px;padding:9px;min-width:0;overflow-wrap:anywhere}
 .player strong{display:block}
 .player small{color:var(--muted)}
 .numbers{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
@@ -39,9 +39,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .num.selected{background:var(--gold);color:#1d281f;border-color:var(--gold)}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .row>*{flex:1}
-#qr{background:#fff;padding:8px;border-radius:10px;width:132px;min-height:132px;color:#222;text-align:center}
-#qr img{display:block;width:116px;height:116px}
-@media(max-width:520px){body{padding:12px}.card{padding:17px}.numbers{grid-template-columns:repeat(4,1fr)}}
+#qr{flex:0 0 148px;width:148px;height:148px;min-height:148px;background:#fff;padding:8px;border-radius:14px;color:#222;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#qr img{display:block;width:132px;height:132px;max-width:100%;max-height:100%;object-fit:contain}
+@media(max-width:520px){body{padding:12px}.card{padding:17px}.numbers{grid-template-columns:repeat(4,1fr)}.players{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:360px}.player{padding:8px}.player small{font-size:12px}#qr{flex-basis:148px;width:148px;height:148px}}
 </style>
 <script src="./config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
