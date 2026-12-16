@@ -630,19 +630,40 @@ button:disabled{opacity:.5;cursor:not-allowed}
   async function reviewPendingEvent(approve){
     if(state.busy||state.role!=='host')return;
     const eventId=state.snapshot?.pending_event?.id;
-    if(!eventId)return;
+    if(!eventId){
+      $('pendingEventStatus').textContent='目前沒有待審核事件，正在重新整理狀態…';
+      await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));
+      return;
+    }
     const label=approve?'核准並執行':'退回';
-    if(approve&&!window.confirm('確認核准這次事件？核准後會立即更新禮物持有人。'))return;
     state.busy=true;
     $('approveEvent').disabled=true;$('rejectEvent').disabled=true;
+    $('pendingEventStatus').textContent=approve
+      ?'正在送出核准指令，請勿重複點擊…'
+      :'正在送出退回指令，請勿重複點擊…';
     try{
       const result=await rpc('v3_host_review_event',{p_room_code:state.roomCode,p_host_token:state.hostToken,p_event_id:eventId,p_approve:approve});
-      if(!approve)setStatus('roomStatus','主持人已退回事件，原玩家保留回合。','ok');
-      else if(result.rps_required)setStatus('roomStatus','事件已核准，兩位指定玩家請使用各自手機猜拳。','ok');
-      else if(result.host_draw_next_required)setStatus('roomStatus','大風吹已完成，請主持人抽選下一位玩家。','ok');
-      else setStatus('roomStatus','事件已核准，下一位由指定玩家繼續。','ok');
-    }catch(error){setStatus('roomStatus',label+'失敗：'+error.message,'error');}
-    finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
+      if(!approve){
+        $('pendingEventStatus').textContent='事件已退回，原玩家保留回合。';
+      }else if(result.rps_required){
+        $('pendingEventStatus').textContent='事件核准成功，兩位指定玩家請使用各自手機猜拳。';
+      }else if(result.host_draw_next_required){
+        $('pendingEventStatus').textContent='大風吹核准成功，禮物已移動。請主持人抽選下一位玩家。';
+      }else{
+        $('pendingEventStatus').textContent='事件核准成功，下一位由指定玩家繼續。';
+      }
+      setStatus('roomStatus',$('pendingEventStatus').textContent,'ok');
+    }catch(error){
+      $('pendingEventStatus').textContent=label+'失敗：'+error.message;
+      setStatus('roomStatus',$('pendingEventStatus').textContent,'error');
+    }finally{
+      state.busy=false;
+      try{await refresh();}
+      catch(error){
+        $('pendingEventStatus').textContent='資料庫操作已回應，但畫面同步失敗：'+error.message;
+        setStatus('roomStatus',$('pendingEventStatus').textContent,'error');
+      }
+    }
   }
   $('approveEvent').addEventListener('click',()=>reviewPendingEvent(true));
   $('rejectEvent').addEventListener('click',()=>reviewPendingEvent(false));
