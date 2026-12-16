@@ -94,7 +94,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .blind-dice-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
 .blind-die{display:grid;place-items:center;min-height:70px;border-radius:12px;background:#294b3b;border:1px solid #d8b76a;color:#f0d58d;font-size:clamp(36px,7vw,52px);line-height:1}
 .blind-die.is-rolling{animation:blindDieTumble 3s cubic-bezier(.2,.7,.18,1)}
-.blind-die:nth-child(2).is-rolling{animation-delay:70ms}.blind-die:nth-child(3).is-rolling{animation-delay:140ms}.blind-die:nth-child(4).is-rolling{animation-delay:210ms}
 @keyframes blindDieTumble{0%{transform:translateY(0) rotate(0) scale(1)}18%{transform:translateY(-14px) rotate(160deg) scale(1.12)}38%{transform:translateY(2px) rotate(370deg) scale(.96)}62%{transform:translateY(-10px) rotate(600deg) scale(1.08)}82%{transform:translateY(1px) rotate(790deg) scale(.98)}100%{transform:translateY(0) rotate(1080deg) scale(1)}}
 .blind-dice-status{min-height:42px;font-size:14px;line-height:1.6;color:var(--muted)}
 @media(max-width:520px){.blind-dice-panel{padding:11px}.blind-die{min-height:59px}}
@@ -841,8 +840,8 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
         show('targetChoices',!isBlindBox);
         if(isBlindBox){
           $('rollBlindBoxDice').disabled=state.busy||state.blindBoxRolling||!!state.selectedTargetIds.length;
-          $('rollBlindBoxDice').textContent=state.selectedTargetIds.length?'已抽出交換對象':'🎲 擲四顆骰子';
-          $('blindBoxRollStatus').textContent=state.blindBoxResult?.message||'擲骰後會從其他玩家中抽出一位交換對象。';
+          $('rollBlindBoxDice').textContent=state.selectedTargetIds.length?'已抽出交換對象':(state.blindBoxResult?'🔄 重新擲四顆骰子':'🎲 擲四顆骰子');
+          $('blindBoxRollStatus').textContent=state.blindBoxRolling?'四顆骰子正在滾動……':(state.blindBoxResult?.message||'擲骰後會從其他玩家中抽出一位交換對象。');
           $('submitTargets').textContent='確認盲盒對象，送交主持人審核';
         }else{
           $('targetChoices').innerHTML='';
@@ -1359,6 +1358,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定搶奪',4:'全場�
     const panel=$('blindBoxDicePanel');
     if(!panel||panel.classList.contains('hidden'))return;
     state.blindBoxRolling=true;
+    state.blindBoxResult=null;
     $('rollBlindBoxDice').disabled=true;
     $('submitTargets').disabled=true;
     state.selectedTargetIds=[];
