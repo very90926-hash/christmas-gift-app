@@ -559,11 +559,7 @@ button:focus-visible{
   </section>
   <div class="grid" style="margin-top:18px">
     <div><h2>玩家名單 <span class="pill" id="playerCount">0 / 19</span></h2><div id="playerList" class="players"></div></div>
-    <div id="choosePanel" class="hidden">
-      <h2>選擇你的號碼</h2>
-      <p class="small">每位玩家選擇一個 1～19 的號碼，已被選取的號碼會鎖定並同步。</p>
-      <div id="myNumber" class="small"></div>
-      <div class="numbers" id="numberGrid"></div>
+    <div class="numbers" id="numberGrid"></div>
     </div>
   </div>
   <div id="roomStatus" class="status">等待房間資料…</div>
@@ -623,7 +619,7 @@ button:focus-visible{
     if(!player||state.firstDrawCelebrationShown)return;
     state.firstDrawCelebrationShown=true;
     $('firstDrawPlayerName').textContent=player.display_id;
-    $('firstDrawPlayerNumber').textContent='抽中 '+(player.selected_number??'?')+' 號｜恭喜成為第一位行動玩家！';
+    $('firstDrawPlayerNumber').textContent='恭喜成為第一位行動玩家！';
     const overlay=$('firstDrawCelebration');
     overlay.querySelectorAll('.celebration-particle').forEach(el=>el.remove());
     const symbols=['🎁','❄️','✨','⭐','🎄','🔔','🦌'];
@@ -674,11 +670,9 @@ button:focus-visible{
       ?targetIds.map((id,index)=>resolvePlayer(id,targetRecords[index])).filter(Boolean)
       :targetRecords.map(record=>resolvePlayer(record.id??record.player_id,record)).filter(Boolean);
     const playerLabel=(player,fallback='其他玩家')=>player
-      ?player.display_id+'（'+(player.selected_number??'?')+' 號）'
+      ?player.display_id
       :fallback;
-    const actorLabel=actorPlayer?.selected_number!=null
-      ?playerLabel(actorPlayer)
-      :actorPlayer?.display_id||actorName;
+    const actorLabel=actorPlayer?.display_id||actorName;
     const dice=eventType>=1&&eventType<=6?eventType:0;
     $('eventResultKicker').textContent='🎲 '+(diceFaces[dice]||'🎲')+' '+(dice?dice+' 點':'')+' ✨ 🎁';
     $('eventResultTitle').textContent='事件結果已確認！';
@@ -1178,7 +1172,7 @@ button:focus-visible{
       if(animateReveal)card.style.setProperty('--reveal-delay',(index*120)+'ms');
       const heading=document.createElement('strong');heading.textContent='第 '+group.group_no+' 組｜'+group.member_count+' 人組';
       const members=document.createElement('p');
-      members.textContent=(group.members||[]).map((m,i)=>(i+1)+'. '+m.display_id+'（'+m.selected_number+' 號）').join('　');
+      members.textContent=(group.members||[]).map((m,i)=>(i+1)+'. '+m.display_id).join('　');
       card.append(heading,members);$('pairingGroups').appendChild(card);
     });
     $('giftOwnership').innerHTML='';
@@ -1284,7 +1278,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       ?'配對完成｜等待主持人抽出第一位玩家'
       :'第 '+Number(gs.turn_number||0)+' 回合';
     $('gameCurrent').textContent=current
-      ?'目前玩家：'+current.display_id+'（'+(current.selected_number??'?')+' 號）'
+      ?'目前玩家：'+current.display_id
       :'目前沒有輪到玩家擲骰';
     const currentId=gs.current_player_id||null;
     if(currentId&&currentId!==state.lastDisplayedCurrentPlayerId){
@@ -1359,7 +1353,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
         const isBlindBox=pendingRollType===5;
         const expected=(pendingRollType===3||isBlindBox)?1:2;
         $('targetSelectionTitle').textContent=isBlindBox
-          ?'聖誕盲盒：請開始 1～19 號碼跑馬燈，抽到自己或空號會自動重抽。'
+          ?'聖誕盲盒：請開始玩家 ID 跑馬燈，系統會從其他玩家中抽選。'
           :(pendingRollType===3
             ?'指定交換：選擇一位玩家，核准後你會與對方交換禮物。'
             :'聖誕惡魔王：選擇兩位其他玩家進行猜拳；猜拳輸家可自行決定是否交換禮物。')
@@ -1379,7 +1373,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
             const button=document.createElement('button');
             button.type='button';
             button.className='target-option'+(state.selectedTargetIds.includes(p.id)?' chosen':'');
-            button.textContent=p.display_id+'（'+(p.selected_number??'?')+' 號）';
+            button.textContent=p.display_id;
             button.disabled=state.busy;
             button.addEventListener('click',()=>{
               if(state.selectedTargetIds.includes(p.id)){
@@ -1486,7 +1480,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       const item=document.createElement('div');
       item.className='gift-roster-item';
       const title=document.createElement('strong');
-      title.textContent='座位 '+(p.seat_order??index+1)+'｜'+p.display_id+'（'+(p.selected_number??'?')+' 號）';
+      title.textContent='座位 '+(p.seat_order??index+1)+'｜'+p.display_id;
       const holder=document.createElement('small');
       holder.textContent=gift?'🎁 目前拿著 '+gift.gift_owner_display_id+' 的禮物':'🎁 目前沒有拿著其他玩家的禮物';
       item.append(title,holder);
@@ -1523,7 +1517,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       room:snapshot.room_code,
       status:snapshot.status,
       event:state.visualEvent?.id||null,
-      players:players.map(p=>[p.id,p.display_id,p.selected_number,p.seat_order]),
+      players:players.map(p=>[p.id,p.display_id,p.seat_order]),
       gifts:gifts.map(g=>[g.gift_owner_player_id,g.current_holder_player_id])
         .sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
     });
@@ -1665,8 +1659,8 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       seat.textContent='座位 '+(p.seat_order??index+1);
       const name=make('text',{x:pos.x,y:pos.y+5,'text-anchor':'middle',fill:'#f7f3e9','font-size':15,'font-weight':700},group);
       name.textContent=p.display_id.length>8?p.display_id.slice(0,7)+'…':p.display_id;
-      const number=make('text',{x:pos.x,y:pos.y+26,'text-anchor':'middle',fill:'#c0d2c6','font-size':14},group);
-      number.textContent=(p.selected_number??'?')+' 號';
+      const seatLabel=make('text',{x:pos.x,y:pos.y+26,'text-anchor':'middle',fill:'#c0d2c6','font-size':14},group);
+       seatLabel.textContent='玩家';
     });
 
     const center=make('g',{},svg);
@@ -2006,7 +2000,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
         feedback='🎄 所有玩家都已完成一次擲骰，遊戲結束！';
       }else{
         feedback='事件核准成功，下一位：'+(result.next_display_id||'依固定順位安排')+
-          (result.next_selected_number?'（'+result.next_selected_number+' 號）':'')+'。';
+          '。';
       }
       recordDiagnostic({kind:'ok',phase:label+'成功',eventId,duration:Date.now()-startedAt,message:feedback,extra:'RPC：v3_host_review_event'});
     }catch(error){
