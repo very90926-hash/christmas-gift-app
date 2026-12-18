@@ -275,6 +275,97 @@ button:disabled{opacity:.48;box-shadow:none}
   .gift-moving-icon{font-size:27px}
 }
 
+
+/* MapleStory-inspired button theme — playful pastel, glossy RPG UI; logic unchanged */
+button{
+  position:relative;
+  isolation:isolate;
+  border:2px solid #fff7d6;
+  border-radius:16px;
+  padding:12px 19px;
+  background:linear-gradient(180deg,#8fe0ff 0%,#55b9f2 52%,#3998df 100%);
+  color:#fff;
+  font-weight:850;
+  letter-spacing:.25px;
+  text-shadow:0 1px 2px #2879ad99;
+  box-shadow:0 4px 0 #2879b8,0 6px 0 #f3d58b,0 9px 16px rgba(68,135,177,.2),inset 0 2px 0 #ffffffb8;
+  transition:transform .14s ease,filter .14s ease,box-shadow .14s ease;
+}
+button::after{
+  content:"✦";
+  position:absolute;
+  right:8px;top:3px;
+  color:#fff8c9;
+  font-size:11px;
+  text-shadow:0 1px 3px #5aa6d8;
+  pointer-events:none;
+}
+button:hover:not(:disabled){
+  filter:brightness(1.07) saturate(1.08);
+  transform:translateY(-2px);
+  box-shadow:0 6px 0 #2879b8,0 8px 0 #f3d58b,0 12px 18px rgba(68,135,177,.24),inset 0 2px 0 #ffffffc9;
+}
+button:active:not(:disabled){
+  transform:translateY(3px);
+  box-shadow:0 1px 0 #2879b8,0 3px 0 #f3d58b,inset 0 2px 4px #2879b855;
+}
+button.secondary{
+  background:linear-gradient(180deg,#b8f2c4 0%,#79d99c 52%,#53bd7b 100%);
+  color:#fff;
+  border:2px solid #f4ffe9;
+  text-shadow:0 1px 2px #39875b;
+  box-shadow:0 4px 0 #39945d,0 6px 0 #f3d58b,0 9px 16px rgba(75,155,104,.18),inset 0 2px 0 #ffffffc7;
+}
+button.secondary:hover:not(:disabled){
+  box-shadow:0 6px 0 #39945d,0 8px 0 #f3d58b,0 12px 18px rgba(75,155,104,.22),inset 0 2px 0 #ffffffd6;
+}
+button:disabled{
+  filter:grayscale(.35);
+  opacity:.55;
+  transform:none;
+  box-shadow:0 2px 0 #9aaeb6;
+}
+button.wide{border-radius:18px}
+.num{
+  background:linear-gradient(180deg,#c4edff,#78cafa 55%,#4ca9e8);
+  border:2px solid #f4fcff;
+  color:#fff;
+  text-shadow:0 1px 2px #327eae;
+  box-shadow:0 3px 0 #347fb5,0 5px 0 #f3d58b,inset 0 2px 0 #ffffffc9;
+}
+.num.taken{
+  background:linear-gradient(180deg,#e7e8eb,#c7ccd3);
+  color:#87909a;
+  border-color:#fff;
+  box-shadow:0 3px 0 #aeb5be;
+}
+.num.selected,.target-option.chosen{
+  background:linear-gradient(180deg,#ffe99b,#ffc95d 55%,#f4a83e);
+  color:#8a4c20;
+  border:2px solid #fff9df;
+  text-shadow:0 1px 0 #fff8d8;
+  box-shadow:0 3px 0 #d58b32,0 5px 0 #fff0c2,inset 0 2px 0 #ffffffd9;
+}
+.target-option{
+  background:linear-gradient(180deg,#d8f4ff,#9bdcff);
+  color:#28658c;
+  border:2px solid #f4fcff;
+  text-shadow:none;
+  box-shadow:0 3px 0 #69b4dc,0 5px 0 #f3d58b;
+}
+.seat-moves button,.diag-actions button{
+  border-radius:12px;
+  padding:7px 11px;
+  font-size:13px;
+}
+button:focus-visible{
+  outline:3px solid #ffcf70;
+  outline-offset:3px;
+}
+@media(max-width:520px){
+  button{padding:11px 14px;border-radius:14px}
+}
+
 </style>
 <script src="./config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
