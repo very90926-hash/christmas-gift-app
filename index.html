@@ -1790,9 +1790,10 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
     if(state.busy||state.role!=='host')return;
     state.busy=true;$('drawFirstPlayer').disabled=true;
     try{
-      const animation=animateDie($('gameDiceFace'));
+      // Finish the host-side dice animation before publishing the result to the database.
+      // Other clients poll the snapshot, so this prevents them from revealing the result early.
+      await animateDie($('gameDiceFace'));
       const result=await rpc('v3_host_draw_first_player',{p_room_code:state.roomCode,p_host_token:state.hostToken});
-      await animation;
       setStatus('roomStatus','第一位玩家：'+result.display_id,'ok');
     }catch(error){setStatus('roomStatus','抽選失敗：'+error.message,'error');}
     finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
@@ -1801,9 +1802,9 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
     if(state.busy||state.role!=='host')return;
     state.busy=true;$('drawNextPlayer').disabled=true;
     try{
-      const animation=animateDie($('gameDiceFace'));
+      // Keep the next-player result hidden from other clients until the host animation ends.
+      await animateDie($('gameDiceFace'));
       const result=await rpc('v3_host_draw_next_player',{p_room_code:state.roomCode,p_host_token:state.hostToken});
-      await animation;
       setStatus('roomStatus',result.finished
         ?'🎄 所有玩家都已完成一次擲骰，遊戲結束！'
         :'下一位玩家：'+result.display_id,'ok');
