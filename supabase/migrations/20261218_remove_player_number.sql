@@ -455,7 +455,7 @@ BEGIN
         'target_players',COALESCE((
           SELECT jsonb_agg(jsonb_build_object(
             'id',target_p.id,
-            'display_id',target_p.display_id,
+            'display_id',target_p.display_id
           ) ORDER BY target_list.ordinality)
           FROM unnest(e.target_player_ids) WITH ORDINALITY AS target_list(player_id,ordinality)
           JOIN public.v3_players target_p ON target_p.id=target_list.player_id
@@ -480,7 +480,7 @@ BEGIN
         'target_players',COALESCE((
           SELECT jsonb_agg(jsonb_build_object(
             'id',target_p.id,
-            'display_id',target_p.display_id,
+            'display_id',target_p.display_id
           ) ORDER BY target_list.ordinality)
           FROM unnest(e.target_player_ids) WITH ORDINALITY AS target_list(player_id,ordinality)
           JOIN public.v3_players target_p ON target_p.id=target_list.player_id
