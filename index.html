@@ -326,6 +326,8 @@ button:disabled{
   box-shadow:0 2px 0 #9aaeb6;
 }
 button.wide{border-radius:18px}
+.gift-photo-thumb{display:block;width:100%;max-width:220px;max-height:190px;object-fit:contain;margin:8px 0;border-radius:12px;border:1px solid #e6d8bd;background:#fffaf0}
+.gift-photo-empty{font-size:42px;line-height:1.3;margin:8px 0}
 .num{
   background:linear-gradient(180deg,#c4edff,#78cafa 55%,#4ca9e8);
   border:2px solid #f4fcff;
@@ -413,6 +415,13 @@ button:focus-visible{
       <textarea id="giftDescription2" rows="2" placeholder="自由填寫，也可以留白"></textarea>
       <label for="giftDescription3">禮物說明 3（選填）</label>
       <textarea id="giftDescription3" rows="2" placeholder="自由填寫，也可以留白"></textarea>
+      <label for="giftPhotoInput">禮物照片（選填，可拍照或從相簿選擇）</label>
+      <input id="giftPhotoInput" type="file" accept="image/*">
+      <div id="giftPhotoPreviewWrap" class="hidden" style="margin:8px 0">
+        <img id="giftPhotoPreview" alt="禮物照片預覽" style="max-width:180px;max-height:180px;object-fit:contain;border-radius:12px">
+        <button type="button" class="secondary" id="clearGiftPhoto" style="margin-left:8px">移除照片</button>
+      </div>
+      <p class="small">照片會跟著原本的禮物移動，不會跟著目前持有者移動；上傳前會自動壓縮至約 1 MB 以內。</p>
       <button class="wide" id="joinRoom">加入房間</button>
     </div>
   </div>
@@ -612,7 +621,7 @@ button:focus-visible{
 <script>
 (() => {
   const $ = id => document.getElementById(id);
-  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,giftAnimationFrame:null,firstDrawCelebrationShown:false,mainDiceAnimating:false,audioContext:null,musicGain:null,musicTimer:null,musicEnabled:false,musicNextTime:0,musicStep:0,musicNoiseBuffer:null,musicVolume:.30,blindBoxResult:null,blindBoxRolling:false,blindBoxCurrentNumber:null,blindBoxSpinMessage:'',rpsRevealInitialized:false,rpsRevealCursor:{},rpsRevealQueue:[],rpsRevealPlaying:false,rpsRevealTimers:[]};
+  const state = {client:null,roomCode:null,hostToken:null,playerId:null,playerToken:null,role:null,snapshot:null,poll:null,busy:false,seatOrder:null,seatOrderRoom:null,draggedSeatId:null,dragging:false,selectedTargetIds:[],targetValidationMessage:'',rpsMessage:'',hostRandomDice:null,randomDiceBusy:false,giftRevealAnimatedRoom:null,lastDisplayedCurrentPlayerId:null,diagnostics:[],giftMapRoom:null,lastVisualEventId:null,visualEvent:null,giftMapSignature:null,giftAnimationFrame:null,giftPhotoUrls:{},giftPhotoSignature:null,giftPhotoUrlsExpiresAt:0,firstDrawCelebrationShown:false,mainDiceAnimating:false,audioContext:null,musicGain:null,musicTimer:null,musicEnabled:false,musicNextTime:0,musicStep:0,musicNoiseBuffer:null,musicVolume:.30,blindBoxResult:null,blindBoxRolling:false,blindBoxCurrentNumber:null,blindBoxSpinMessage:'',rpsRevealInitialized:false,rpsRevealCursor:{},rpsRevealQueue:[],rpsRevealPlaying:false,rpsRevealTimers:[]};
   const setStatus = (id,message,type='') => {const el=$(id);el.textContent=message;el.className='status'+(type?' '+type:'');};
   const show = (id,yes=true) => $(id).classList.toggle('hidden',!yes);
   function showFirstDrawCelebration(player){
@@ -1026,6 +1035,27 @@ button:focus-visible{
     }
     return data;
   }
+  async function compressGiftPhoto(file){
+    if(!file.type.startsWith('image/'))throw new Error('請選擇圖片檔案。');
+    const bitmap=await createImageBitmap(file);
+    let scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+    let blob=null;
+    for(let attempt=0;attempt<6;attempt++){
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const ctx=canvas.getContext('2d');
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      const quality=Math.max(.55,.84-attempt*.06);
+      blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+      if(blob&&blob.size<=1024*1024)break;
+      scale*=.82;
+    }
+    bitmap.close?.();
+    if(!blob||blob.size>1024*1024)throw new Error('照片壓縮後仍超過 1 MB，請改選較小的照片。');
+    return blob;
+  }
+
   function recordDiagnostic(entry){
     state.diagnostics.unshift({...entry,time:new Date().toLocaleString('zh-TW',{hour12:false})});
     state.diagnostics=state.diagnostics.slice(0,8);
@@ -1485,6 +1515,16 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       holder.textContent=gift?'🎁 目前拿著 '+gift.gift_owner_display_id+' 的禮物':'🎁 目前沒有拿著其他玩家的禮物';
       item.append(title,holder);
       const giftOwner=gift?playerById.get(String(gift.gift_owner_player_id)):null;
+      if(giftOwner){
+        const photoUrl=state.giftPhotoUrls[String(gift.gift_owner_player_id)];
+        if(photoUrl){
+          const photo=document.createElement('img');
+          photo.className='gift-photo-thumb';photo.src=photoUrl;photo.alt=gift.gift_owner_display_id+' 的原始禮物照片';photo.loading='lazy';
+          item.appendChild(photo);
+        }else{
+          const photoFallback=document.createElement('div');photoFallback.className='gift-photo-empty';photoFallback.textContent='🎁';item.appendChild(photoFallback);
+        }
+      }
       const descriptions=giftOwner?[giftOwner.gift_description_1,giftOwner.gift_description_2,giftOwner.gift_description_3].map(v=>(v||'').trim()).filter(Boolean):[];
       if(descriptions.length){
         descriptions.forEach((desc,i)=>{
@@ -1728,9 +1768,24 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
     const mine=players.find(p=>p.id===state.playerId);
     setStatus('roomStatus','房間 '+snapshot.room_code+'｜'+players.length+' 位玩家已加入'+(mine?'｜目前玩家：'+mine.display_id:'')+'\n'+(snapshot.status==='lobby'?'等待玩家加入並由主持人安排座位。':'目前房間狀態：'+snapshot.status),'ok');
   }
+  async function refreshGiftPhotoUrls(snapshot){
+    const players=(snapshot.players||[]).filter(p=>p.gift_photo_path);
+    const signature=JSON.stringify(players.map(p=>[p.id,p.gift_photo_path]).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))));
+    if(!players.length){state.giftPhotoUrls={};state.giftPhotoSignature=signature;state.giftPhotoUrlsExpiresAt=Date.now()+3600000;return;}
+    if(signature===state.giftPhotoSignature&&Date.now()<state.giftPhotoUrlsExpiresAt)return;
+    const {data,error}=await initClient().functions.invoke('gift-photo',{body:{
+      action:'signed_urls',room_code:state.roomCode,
+      player_id:state.playerId||undefined,player_token:state.playerToken||undefined,host_token:state.hostToken||undefined
+    }});
+    if(error)throw error;
+    state.giftPhotoUrls=data?.photos||{};
+    state.giftPhotoSignature=signature;
+    state.giftPhotoUrlsExpiresAt=Date.now()+3300000;
+  }
   async function refresh(){
     if(!state.roomCode||state.busy||state.dragging)return;
     const data=await rpc('v3_get_room_snapshot',{p_room_code:state.roomCode,p_host_token:state.hostToken||null,p_player_id:state.playerId||null,p_player_token:state.playerToken||null});
+    try{await refreshGiftPhotoUrls(data);}catch(photoError){console.warn('禮物照片讀取失敗：',photoError);}
     render(data);
   }
   $('createRoom').addEventListener('click',async()=>{
@@ -1742,6 +1797,16 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       persist();await enterRoom();
     }catch(error){setStatus('homeStatus','建立失敗：'+error.message,'error');}
     finally{$('createRoom').disabled=false;}
+  });
+  $('giftPhotoInput').addEventListener('change',()=>{
+    const file=$('giftPhotoInput').files?.[0];
+    if(!file){show('giftPhotoPreviewWrap',false);return;}
+    if(!file.type.startsWith('image/')){setStatus('homeStatus','請選擇圖片檔案。','error');$('giftPhotoInput').value='';return;}
+    $('giftPhotoPreview').src=URL.createObjectURL(file);
+    show('giftPhotoPreviewWrap',true);
+  });
+  $('clearGiftPhoto').addEventListener('click',()=>{
+    $('giftPhotoInput').value='';$('giftPhotoPreview').removeAttribute('src');show('giftPhotoPreviewWrap',false);
   });
   $('joinRoom').addEventListener('click',async()=>{
     const code=$('joinCode').value.trim().toUpperCase(),display=$('displayId').value.trim();
@@ -1758,6 +1823,18 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       Object.assign(state,{roomCode:code,hostToken:null,playerId:data.player_id,playerToken:data.player_token,role:'player'});
       persist();
       let descriptionWarning='';
+      const selectedPhoto=$('giftPhotoInput').files?.[0]||null;
+      if(selectedPhoto){
+        try{
+          const compressed=await compressGiftPhoto(selectedPhoto);
+          const form=new FormData();
+          form.append('action','upload');form.append('room_code',code);
+          form.append('player_id',data.player_id);form.append('player_token',data.player_token);
+          form.append('file',compressed,'gift-photo.jpg');
+          const {error:photoError}=await initClient().functions.invoke('gift-photo',{body:form});
+          if(photoError)throw photoError;
+        }catch(photoError){descriptionWarning='禮物照片上傳失敗：'+(photoError.message||photoError);}
+      }
       try{
         await rpc('v3_update_gift_descriptions',{
           p_room_code:code,
