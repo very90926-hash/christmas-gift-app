@@ -164,6 +164,117 @@ button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:760px){.gift-board-layout{grid-template-columns:1fr}.gift-roster{max-height:310px}}
 @media(max-width:520px){.game-hero{grid-template-columns:1fr auto}.game-current{font-size:19px}.dice-face{font-size:40px}.event-actions button{min-width:100%}.rps-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){body{padding:12px}.card{padding:17px}.numbers{grid-template-columns:repeat(4,1fr)}.players{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:360px}.player{padding:8px}.player small{font-size:12px}#qr{flex-basis:148px;width:148px;height:148px}.seat-list{grid-template-columns:1fr}.seat-card{padding:9px}.stage-actions button{min-width:100%}}
+
+/* Christmas V3 visual refresh — presentation only; game logic unchanged */
+:root{
+  color-scheme:light;
+  --bg:#fff8ef;--panel:#fffdf8;--line:#ead8c6;--gold:#e7ad45;
+  --cream:#49352d;--muted:#8b766a;
+}
+body{
+  background:
+    radial-gradient(circle at 8% 3%,#ffe7df 0,transparent 24%),
+    radial-gradient(circle at 92% 8%,#e3f3e5 0,transparent 25%),
+    linear-gradient(180deg,#fff8ef 0%,#f8eee4 100%);
+  color:#49352d;
+}
+main{max-width:1180px}
+h1{color:#a83236;letter-spacing:.2px}
+h2,h3{color:#286044}
+.sub,.small{color:#88776d}
+.card,.music-card{
+  background:linear-gradient(145deg,#fffefa,#fff3e9);
+  border:1px solid #ead8c6;border-radius:22px;
+  box-shadow:0 10px 28px rgba(112,65,43,.09);
+}
+.music-card{background:linear-gradient(120deg,#fff0e9,#f0f8ed)}
+.music-copy strong{color:#b33b3d}
+.music-copy small{color:#88776d}
+label{color:#765f53}
+input,textarea,select{
+  background:#fff;border:1px solid #e4cdbb;color:#49352d;border-radius:13px;
+}
+input:focus,textarea:focus{border-color:#d99a4c;box-shadow:0 0 0 3px #f7dfbd}
+button{
+  background:linear-gradient(135deg,#c74343,#a92e38);
+  color:#fff;border-radius:14px;padding:12px 18px;
+  box-shadow:0 4px 0 #81252d,0 7px 14px rgba(141,42,48,.12);
+  transition:transform .16s ease,filter .16s ease,box-shadow .16s ease;
+}
+button:hover:not(:disabled){filter:brightness(1.06);transform:translateY(-1px)}
+button:active:not(:disabled){transform:translateY(2px);box-shadow:0 2px 0 #81252d}
+button.secondary{
+  background:linear-gradient(135deg,#43845b,#286044);
+  color:#fff;border:1px solid #286044;box-shadow:0 4px 0 #1d4a34;
+}
+button:disabled{opacity:.48;box-shadow:none}
+.status,.stage-card,.event-box,.turn-progress,.blind-dice-panel,.gift-lines{
+  background:#fffdf8;border:1px solid #ead8c6;color:#765f53;border-radius:16px;
+}
+.status.ok{background:#eff8ef;border-color:#b9d8b9;color:#286044}
+.status.error{background:#fff0ed;border-color:#e6b8ad;color:#9e3434}
+.pill{background:#fff4e7;border-color:#e9cda8;color:#98632f}
+.roomcode,.game-current,.turn-progress-count,.group-card strong,
+.event-box h3,.diag-panel summary{color:#b33b3d}
+.player,.group-card,.history-item,.diag-panel,.gift-roster-item,
+.turn-progress-player,.rps-reveal-person{
+  background:#fffdf8;border-color:#ead8c6;color:#49352d;
+}
+.player small,.group-card p,.history-item,.gift-roster-item small,
+.turn-progress-note,.turn-progress-player small{color:#88776d}
+.seat-card{background:#f0f7ee;border-color:#c9dfc7;color:#315a3d}
+.seat-index{background:#c74343;color:#fff}
+.seat-moves button,.target-option{background:#43845b;color:#fff}
+.target-option.chosen,.num.selected{background:#f0bd58;color:#583b1f;border-color:#d99a4c}
+.num{background:#eaf4e8;color:#315a3d;border-color:#c9dfc7}
+.num.taken{background:#f1eeea;color:#a69a91}
+.game-hero{background:linear-gradient(135deg,#fff0e9,#eff7ec);border-color:#e7cbb8}
+.turn-progress-track{background:#eee3d8}
+.turn-progress-fill{background:linear-gradient(90deg,#6da879,#e7ad45)}
+.blind-roulette-display{background:radial-gradient(circle at 50% 30%,#f4d98e,#b63d43 78%);border-color:#e7ad45}
+.blind-roulette-number{color:#fff8e8}
+.blind-number-cell{background:#fffdf8;border-color:#ead8c6;color:#49352d}
+.blind-number-cell strong{color:#b33b3d}
+.blind-number-cell small{color:#88776d}
+.blind-number-cell.is-current{background:#f0bd58;border-color:#fff0c5}
+.blind-number-cell.is-current strong,.blind-number-cell.is-current small{color:#583b1f}
+.gift-board-layout{grid-template-columns:minmax(205px,245px) minmax(0,1fr);gap:12px}
+.gift-roster{max-height:520px}
+.gift-roster-item{background:#fffdf8;border:1px solid #ead8c6;border-radius:13px;padding:8px 10px}
+.gift-roster-item strong{color:#286044}
+.seat-map-scroll{
+  overflow:hidden;background:linear-gradient(145deg,#f3f8ee,#fff5e9);
+  border:1px solid #d9e5d1;border-radius:17px;padding:6px;
+  display:flex;align-items:center;justify-content:center;
+}
+#seatMapSvg{display:block;width:100%;height:auto;min-width:0;max-height:470px;object-fit:contain}
+#seatMapSvg > circle:first-child{stroke:#d8b36a}
+.gift-seat-icon{font-size:30px}
+.gift-moving-icon{font-size:32px}
+.gift-route-line{stroke:#d69a39}
+.seat-map-legend{color:#88776d;font-size:12px}
+.event-celebration-overlay{background:radial-gradient(circle at 50% 35%,#f0bd58ee,#8f303af5 75%)}
+.celebration-overlay{background:radial-gradient(circle at 50% 35%,#f5dca8ed,#8e303af2 75%)}
+.celebration-card{background:linear-gradient(145deg,#fff8e9,#eaf4e8);border-color:#e7ad45;color:#49352d}
+.celebration-card h2,.celebration-player{color:#a83236}
+@media(max-width:760px){
+  .gift-board-layout{grid-template-columns:1fr}
+  .gift-roster{max-height:250px}
+  #seatMapSvg{max-height:min(72vw,430px);width:100%;min-width:0}
+}
+@media(max-width:520px){
+  body{background:#fff8ef;padding:10px}
+  .card{padding:15px;border-radius:18px}
+  .music-card{padding:12px;border-radius:17px}
+  .seat-map-scroll{padding:4px}
+  #seatMapSvg{max-height:84vw}
+  .gift-roster{grid-template-columns:repeat(2,minmax(0,1fr));max-height:260px}
+  .gift-roster-item{font-size:11px;padding:7px}
+  .gift-roster-item small{font-size:10px}
+  .gift-seat-icon{font-size:25px}
+  .gift-moving-icon{font-size:27px}
+}
+
 </style>
 <script src="./config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
