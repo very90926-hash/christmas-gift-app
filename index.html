@@ -436,13 +436,13 @@ button:focus-visible{
     <div class="stage-card">
       <h2>報名與座位安排</h2>
       <p class="stage-note">請依照現場實際座位方向排列玩家（建議從固定起點順時針排列）。第一位與最後一位視為相鄰。可拖曳卡片調整順序，也可使用箭頭微調。</p>
-      <div id="seatSummary" class="small">等待玩家加入及完成選號。</div>
+      <div id="seatSummary" class="small">等待玩家加入，主持人可安排座位順序。</div>
       <div id="seatList" class="seat-list"></div>
       <div class="stage-actions">
         <button id="saveSeatOrder" class="secondary" disabled>儲存座位順序</button>
         <button id="startPair" disabled>鎖定報名並開始配對</button>
       </div>
-      <div id="seatActionStatus" class="stage-note">所有玩家完成選號後，才能儲存完整座位順序。</div>
+      <div id="seatActionStatus" class="stage-note">至少 2 位玩家加入後，主持人即可安排並儲存完整座位順序。</div>
     </div>
   </section>
   <section id="pairingPanel" class="stage-card hidden">
@@ -509,13 +509,13 @@ button:focus-visible{
         <div class="stage-note" id="targetSelectionTitle"></div>
         <div class="stage-note" id="targetValidationMessage"></div>
         <div id="blindBoxDicePanel" class="blind-dice-panel hidden">
-          <div class="small">🎁 聖誕盲盒：1～19 號碼跑馬燈。抽到自己的號碼或沒有玩家的號碼，系統會自動重新抽選。</div>
+          <div class="small">🎁 聖誕盲盒：玩家 ID 跑馬燈。系統會從其他玩家中隨機抽出一位。</div>
           <div class="blind-roulette-display">
             <div id="blindNumberDisplay" class="blind-roulette-number" aria-live="polite">🎁</div>
           </div>
-          <div id="blindNumberGrid" class="blind-number-grid" aria-label="1 到 19 號抽選跑馬燈"></div>
-          <button type="button" id="rollBlindBoxDice" class="wide">🎁 開始抽選號碼</button>
-          <div id="blindBoxRollStatus" class="blind-dice-status">按下開始後，號碼會快速輪播並停在一位其他玩家的號碼。</div>
+          <div id="blindNumberGrid" class="blind-number-grid" aria-label="玩家 ID 抽選跑馬燈"></div>
+          <button type="button" id="rollBlindBoxDice" class="wide">🎁 開始抽選玩家</button>
+          <div id="blindBoxRollStatus" class="blind-dice-status">按下開始後，玩家 ID 會快速輪播並停在一位其他玩家。</div>
         </div>
         <div class="target-grid" id="targetChoices"></div>
         <button id="submitTargets" class="wide" disabled>確認選擇對象</button>
@@ -1124,10 +1124,10 @@ button:focus-visible{
     if(!snapshot||state.role!=='host')return;
     const players=snapshot.players||[];
     const byId=new Map(players.map(p=>[p.id,p]));
-    const allSelected=players.length>=2&&players.every(p=>p.selected_number!=null);
+    const allSelected=players.length>=2;
     const saved=seatOrderIsSaved(snapshot);
     const order=state.seatOrder||[];
-    $('seatSummary').textContent='目前 '+players.length+' 位玩家｜'+players.filter(p=>p.selected_number!=null).length+' 位已選號｜'+(saved?'座位順序已儲存':'座位順序尚未儲存');
+    $('seatSummary').textContent='目前 '+players.length+' 位玩家｜'+(saved?'座位順序已儲存':'座位順序尚未儲存');
     $('seatList').innerHTML='';
     order.forEach((id,index)=>{
       const p=byId.get(id);if(!p)return;
@@ -1135,7 +1135,7 @@ button:focus-visible{
       const num=document.createElement('span');num.className='seat-index';num.textContent=String(index+1);
       const info=document.createElement('div');info.className='seat-info';
       const name=document.createElement('strong');name.textContent=p.display_id;
-      const detail=document.createElement('small');detail.textContent='號碼：'+(p.selected_number??'未選號');
+      const detail=document.createElement('small');detail.textContent='座位順序：第 '+(index+1)+' 位';
       info.append(name,detail);
       const moves=document.createElement('div');moves.className='seat-moves';
       const up=document.createElement('button');up.type='button';up.textContent='↑';up.title='往前移';up.disabled=index===0;
@@ -1162,7 +1162,7 @@ button:focus-visible{
     $('saveSeatOrder').disabled=!allSelected||saved||state.busy;
     $('startPair').disabled=!allSelected||!saved||state.busy;
     $('seatActionStatus').textContent=!allSelected
-      ?'需至少 2 位玩家，且所有已加入玩家都完成選號，才能儲存座位順序。'
+      ?'至少需要 2 位玩家才能儲存座位順序。'
       :saved
         ?'座位順序已儲存。確認無誤後，可鎖定報名並開始隨機配對。'
         :'拖曳或使用箭頭調整順序，再按「儲存座位順序」。報名仍會開放，直到開始配對。';
@@ -1370,8 +1370,8 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
         show('targetChoices',!isBlindBox);
         if(isBlindBox){
           $('rollBlindBoxDice').disabled=state.busy||state.blindBoxRolling||!!state.selectedTargetIds.length;
-          $('rollBlindBoxDice').textContent=state.selectedTargetIds.length?'已抽出交換對象':'🎁 開始抽選號碼';
-          $('blindBoxRollStatus').textContent=state.blindBoxRolling?state.blindBoxSpinMessage:(state.blindBoxResult?.message||'按下開始後，號碼會快速輪播並停在一位其他玩家的號碼。');
+          $('rollBlindBoxDice').textContent=state.selectedTargetIds.length?'已抽出交換對象':'🎁 開始抽選玩家';
+          $('blindBoxRollStatus').textContent=state.blindBoxRolling?state.blindBoxSpinMessage:(state.blindBoxResult?.message||'按下開始後，玩家 ID 會快速輪播並停在一位其他玩家。');
           $('submitTargets').textContent='確認盲盒對象，送交主持人審核';
         }else{
           $('targetChoices').innerHTML='';
@@ -1722,47 +1722,22 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
     renderGame(snapshot);
     renderGiftBoard(snapshot);
     $('playerCount').textContent=players.length+' / '+snapshot.max_players;
-    $('roomMeta').textContent='狀態：'+snapshot.status+'｜每位玩家需選擇唯一號碼';
+    $('roomMeta').textContent='狀態：'+snapshot.status+'｜玩家以 ID 識別，座位順序由主持人安排';
     $('playerList').innerHTML='';
     players.forEach(p=>{
       const item=document.createElement('div');item.className='player';
       const name=document.createElement('strong');name.textContent=p.display_id;
       const detail=document.createElement('small');
-      detail.textContent='號碼：'+(p.selected_number??'尚未選號')+'｜座位：'+(p.seat_order??'待安排');
+      detail.textContent='座位：'+(p.seat_order??'待安排');
       item.append(name,detail);$('playerList').appendChild(item);
     });
-    const taken=new Set(players.filter(p=>p.selected_number!=null).map(p=>p.selected_number));
     const mine=players.find(p=>p.id===state.playerId);
-    $('myNumber').textContent=mine?.selected_number?'你已選擇 '+mine.selected_number+' 號':'尚未選號，請點選下方號碼';
-    $('numberGrid').innerHTML='';
-    for(let n=1;n<=19;n++){
-      const button=document.createElement('button');
-      button.className='num'+(taken.has(n)&&mine?.selected_number!==n?' taken':'')+(mine?.selected_number===n?' selected':'');
-      button.textContent=n;
-      button.disabled=(taken.has(n)&&mine?.selected_number!==n)||snapshot.status!=='lobby'||mine?.selected_number===n;
-      button.addEventListener('click',()=>chooseNumber(n));
-      $('numberGrid').appendChild(button);
-    }
-    const selected=players.filter(p=>p.selected_number!=null).length;
-    setStatus('roomStatus','房間 '+snapshot.room_code+'｜'+players.length+' 位玩家已加入｜'+selected+' 位已選號\n'+(snapshot.status==='lobby'?'等待玩家加入及選號。':'目前房間狀態：'+snapshot.status),'ok');
+    setStatus('roomStatus','房間 '+snapshot.room_code+'｜'+players.length+' 位玩家已加入'+(mine?'｜目前玩家：'+mine.display_id:'')+'\n'+(snapshot.status==='lobby'?'等待玩家加入並由主持人安排座位。':'目前房間狀態：'+snapshot.status),'ok');
   }
   async function refresh(){
     if(!state.roomCode||state.busy||state.dragging)return;
     const data=await rpc('v3_get_room_snapshot',{p_room_code:state.roomCode,p_host_token:state.hostToken||null,p_player_id:state.playerId||null,p_player_token:state.playerToken||null});
     render(data);
-  }
-  async function chooseNumber(number){
-    if(state.busy)return;
-    state.busy=true;
-    try{
-      await rpc('v3_choose_number',{p_room_code:state.roomCode,p_player_id:state.playerId,p_player_token:state.playerToken,p_number:number});
-      setStatus('roomStatus','選號成功，正在更新房間資料…','ok');
-    }catch(error){
-      setStatus('roomStatus',error.message,'error');
-    }finally{
-      state.busy=false;
-      await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));
-    }
   }
   $('createRoom').addEventListener('click',async()=>{
     $('createRoom').disabled=true;setStatus('homeStatus','正在建立房間…');
@@ -1824,7 +1799,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       const animation=animateDie($('gameDiceFace'));
       const result=await rpc('v3_host_draw_first_player',{p_room_code:state.roomCode,p_host_token:state.hostToken});
       await animation;
-      setStatus('roomStatus','第一位玩家：'+result.display_id+'（'+result.selected_number+' 號）','ok');
+      setStatus('roomStatus','第一位玩家：'+result.display_id,'ok');
     }catch(error){setStatus('roomStatus','抽選失敗：'+error.message,'error');}
     finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
   });
@@ -1837,7 +1812,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       await animation;
       setStatus('roomStatus',result.finished
         ?'🎄 所有玩家都已完成一次擲骰，遊戲結束！'
-        :'下一位玩家：'+result.display_id+'（'+result.selected_number+' 號）','ok');
+        :'下一位玩家：'+result.display_id,'ok');
     }catch(error){setStatus('roomStatus','抽選失敗：'+error.message,'error');}
     finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
   });
@@ -1864,135 +1839,68 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
     }catch(error){state.rpsMessage='擲骰失敗：'+error.message;}
     finally{state.busy=false;await refresh().catch(error=>setStatus('roomStatus','更新失敗：'+error.message,'error'));}
   });
-  function rollSecureNumber19(){
+  function randomIndex(length){
+    if(length<=1)return 0;
     if(window.crypto?.getRandomValues){
-      const range=0x100000000;
-      const limit=Math.floor(range/19)*19;
-      const value=new Uint32Array(1);
+      const range=0x100000000,limit=Math.floor(range/length)*length,value=new Uint32Array(1);
       do{window.crypto.getRandomValues(value);}while(value[0]>=limit);
-      return (value[0]%19)+1;
+      return value[0]%length;
     }
-    return 1+Math.floor(Math.random()*19);
+    return Math.floor(Math.random()*length);
   }
   function ensureBlindNumberGrid(){
     const grid=$('blindNumberGrid');
-    if(!grid||grid.dataset.ready==='1')return;
-    grid.innerHTML='';
-    for(let number=1;number<=19;number++){
-      const cell=document.createElement('div');
-      cell.className='blind-number-cell';
-      cell.dataset.blindNumber=String(number);
-      const label=document.createElement('strong');
-      label.textContent=String(number);
-      const name=document.createElement('small');
-      name.textContent='空號';
-      cell.append(label,name);
-      grid.appendChild(cell);
-    }
-    grid.dataset.ready='1';
+    if(grid&&grid.dataset.ready!=='1'){grid.innerHTML='';grid.dataset.ready='1';}
   }
   function updateBlindNumberGrid(){
     ensureBlindNumberGrid();
-    const players=state.snapshot?.players||[];
-    const mine=players.find(p=>String(p.id)===String(state.playerId));
-    const myNumber=Number(mine?.selected_number||0);
-    document.querySelectorAll('.blind-number-cell').forEach(cell=>{
-      const number=Number(cell.dataset.blindNumber);
-      const player=players.find(p=>Number(p.selected_number)===number&&p.is_active!==false);
-      cell.classList.toggle('is-current',number===state.blindBoxCurrentNumber);
-      cell.classList.toggle('is-own',number===myNumber);
-      const name=cell.querySelector('small');
-      name.textContent=player
-        ?(String(player.id)===String(state.playerId)?'自己':player.display_id)
-        :'空號';
+    const grid=$('blindNumberGrid'),players=(state.snapshot?.players||[]).filter(p=>p.is_active!==false);
+    grid.innerHTML='';
+    players.forEach(player=>{
+      const cell=document.createElement('div');cell.className='blind-number-cell';
+      cell.classList.toggle('is-current',String(player.id)===String(state.blindBoxCurrentNumber));
+      cell.classList.toggle('is-own',String(player.id)===String(state.playerId));
+      const label=document.createElement('strong');label.textContent=player.display_id;
+      const name=document.createElement('small');name.textContent=String(player.id)===String(state.playerId)?'自己':'玩家';
+      cell.append(label,name);grid.appendChild(cell);
     });
-    $('blindNumberDisplay').textContent=state.blindBoxCurrentNumber??'🎁';
+    const current=players.find(p=>String(p.id)===String(state.blindBoxCurrentNumber));
+    $('blindNumberDisplay').textContent=current?.display_id||'🎁';
     $('blindNumberDisplay').classList.toggle('is-spinning',state.blindBoxRolling);
   }
-  async function animateBlindNumberStop(finalNumber,duration){
+  async function animateBlindPlayerStop(finalPlayer,duration){
+    const candidates=(state.snapshot?.players||[]).filter(p=>String(p.id)!==String(state.playerId)&&p.is_active!==false);
     const started=Date.now();
-    while(Date.now()-started<duration){
-      state.blindBoxCurrentNumber=rollSecureNumber19();
-      updateBlindNumberGrid();
+    while(Date.now()-started<duration&&candidates.length){
+      state.blindBoxCurrentNumber=candidates[randomIndex(candidates.length)].id;updateBlindNumberGrid();
       const progress=Math.min(1,(Date.now()-started)/duration);
-      const delay=34+Math.pow(progress,2)*150;
-      await new Promise(resolve=>window.setTimeout(resolve,delay));
+      await new Promise(resolve=>window.setTimeout(resolve,34+Math.pow(progress,2)*150));
     }
-    state.blindBoxCurrentNumber=finalNumber;
-    updateBlindNumberGrid();
-  }
-  function findPlayerByBlindNumber(number){
-    return (state.snapshot?.players||[]).find(p=>
-      Number(p.selected_number)===Number(number)&&p.is_active!==false
-    )||null;
+    state.blindBoxCurrentNumber=finalPlayer.id;updateBlindNumberGrid();
   }
   $('rollBlindBoxDice').addEventListener('click',async()=>{
     if(state.busy||state.blindBoxRolling||state.role!=='player')return;
-    const panel=$('blindBoxDicePanel');
-    if(!panel||panel.classList.contains('hidden'))return;
-    const players=state.snapshot?.players||[];
-    const candidates=players.filter(p=>String(p.id)!==String(state.playerId)&&p.is_active!==false&&Number(p.selected_number)>=1&&Number(p.selected_number)<=19);
-    if(!candidates.length){
-      $('blindBoxRollStatus').textContent='目前沒有其他已選號的玩家可以抽選。';
-      return;
-    }
-
-    state.blindBoxRolling=true;
-    state.blindBoxResult=null;
-    state.blindBoxSpinMessage='號碼正在快速輪播……';
-    state.selectedTargetIds=[];
-    state.targetValidationMessage='';
-    $('rollBlindBoxDice').disabled=true;
-    $('submitTargets').disabled=true;
-    updateBlindNumberGrid();
-
+    const panel=$('blindBoxDicePanel');if(!panel||panel.classList.contains('hidden'))return;
+    const candidates=(state.snapshot?.players||[]).filter(p=>String(p.id)!==String(state.playerId)&&p.is_active!==false);
+    if(!candidates.length){$('blindBoxRollStatus').textContent='目前沒有其他玩家可以抽選。';return;}
+    state.blindBoxRolling=true;state.blindBoxResult=null;state.blindBoxSpinMessage='玩家 ID 正在快速輪播……';
+    state.selectedTargetIds=[];state.targetValidationMessage='';
+    $('rollBlindBoxDice').disabled=true;$('submitTargets').disabled=true;updateBlindNumberGrid();
     try{
-      let attempt=0;
-      let selectedPlayer=null;
-      while(!selectedPlayer){
-        attempt++;
-        const number=rollSecureNumber19();
-        await animateBlindNumberStop(number,attempt===1?2300:680);
-        const player=findPlayerByBlindNumber(number);
-
-        if(!player){
-          state.blindBoxSpinMessage='停在 '+number+' 號：目前沒有玩家選擇這個號碼，正在重新抽選……';
-        }else if(String(player.id)===String(state.playerId)){
-          state.blindBoxSpinMessage='停在 '+number+' 號：這是自己的號碼，正在重新抽選……';
-        }else{
-          selectedPlayer=player;
-          break;
-        }
-        $('blindBoxRollStatus').textContent=state.blindBoxSpinMessage;
-        await new Promise(resolve=>window.setTimeout(resolve,420));
-      }
-
+      const selectedPlayer=candidates[randomIndex(candidates.length)];
+      await animateBlindPlayerStop(selectedPlayer,2300);
       state.selectedTargetIds=[selectedPlayer.id];
-      state.blindBoxResult={
-        number:Number(selectedPlayer.selected_number),
-        targetId:selectedPlayer.id,
-        message:'🎉 抽中 '+selectedPlayer.selected_number+' 號：'+selectedPlayer.display_id+'！'
-      };
+      state.blindBoxResult={targetId:selectedPlayer.id,message:'🎉 抽中玩家：'+selectedPlayer.display_id+'！'};
       state.blindBoxSpinMessage=state.blindBoxResult.message;
-      state.blindBoxCurrentNumber=Number(selectedPlayer.selected_number);
-      updateBlindNumberGrid();
       $('blindBoxRollStatus').textContent=state.blindBoxResult.message;
-      $('rollBlindBoxDice').textContent='已抽出交換對象';
-      $('rollBlindBoxDice').disabled=true;
+      $('rollBlindBoxDice').textContent='已抽出交換對象';$('rollBlindBoxDice').disabled=true;
     }catch(error){
-      state.blindBoxResult=null;
-      state.blindBoxSpinMessage='抽選失敗：'+error.message;
-      $('blindBoxRollStatus').textContent=state.blindBoxSpinMessage;
-      $('rollBlindBoxDice').disabled=false;
+      state.blindBoxResult=null;state.blindBoxSpinMessage='抽選失敗：'+error.message;
+      $('blindBoxRollStatus').textContent=state.blindBoxSpinMessage;$('rollBlindBoxDice').disabled=false;
     }finally{
-      state.blindBoxRolling=false;
-      $('blindNumberDisplay').classList.remove('is-spinning');
-      if(state.selectedTargetIds.length){
-        $('submitTargets').disabled=false;
-      }else{
-        $('submitTargets').disabled=true;
-        $('rollBlindBoxDice').disabled=false;
-      }
+      state.blindBoxRolling=false;$('blindNumberDisplay').classList.remove('is-spinning');
+      $('submitTargets').disabled=!state.selectedTargetIds.length;
+      if(!state.selectedTargetIds.length)$('rollBlindBoxDice').disabled=false;
       updateBlindNumberGrid();
     }
   });
@@ -2148,7 +2056,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
   $('startPair').addEventListener('click',async()=>{
     if(state.busy||!state.snapshot||state.role!=='host')return;
     if(!seatOrderIsSaved(state.snapshot)){setStatus('seatActionStatus','請先儲存完整座位順序。','error');return;}
-    if(!window.confirm('開始後將停止玩家加入，並隨機配對。確認座位順序正確、所有玩家都已選號，再繼續嗎？'))return;
+    if(!window.confirm('開始後將停止玩家加入，並隨機配對。確認座位順序正確，再繼續嗎？'))return;
     state.busy=true;setStatus('seatActionStatus','正在鎖定報名並建立隨機配對…');
     try{
       await rpc('v3_host_pair_players',{p_room_code:state.roomCode,p_host_token:state.hostToken});
