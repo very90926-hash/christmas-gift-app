@@ -1845,7 +1845,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
           p_description_3:descriptions[2]
         });
       }catch(saveError){
-        descriptionWarning='禮物說明儲存失敗：'+saveError.message;
+        descriptionWarning+=(descriptionWarning?'；':'')+'禮物說明儲存失敗：'+saveError.message;
       }
       await enterRoom();
       if(descriptionWarning)setStatus('roomStatus',descriptionWarning+'。請保留此裝置登入狀態並聯絡主持人。','error');
