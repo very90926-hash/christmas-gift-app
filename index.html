@@ -559,7 +559,7 @@ button:focus-visible{
   </section>
   <div class="grid" style="margin-top:18px">
     <div><h2>玩家名單 <span class="pill" id="playerCount">0 / 19</span></h2><div id="playerList" class="players"></div></div>
-    <div class="numbers" id="numberGrid"></div>
+
     </div>
   </div>
   <div id="roomStatus" class="status">等待房間資料…</div>
@@ -1080,7 +1080,7 @@ button:focus-visible{
     show('home',false);show('roomPanel',true);
     $('roomCode').textContent=state.roomCode;
     $('roleLabel').textContent=state.role==='host'?'主持人（電腦控制台）':'玩家裝置';
-    show('hostPanel',state.role==='host');show('choosePanel',state.role==='player');
+    show('hostPanel',state.role==='host');
     const joinUrl=location.origin+location.pathname+'?room='+encodeURIComponent(state.roomCode);
     $('hostJoinUrl').textContent=joinUrl;
     if(state.role==='host') renderQR(joinUrl);
@@ -1246,7 +1246,7 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       item.className='turn-progress-player'+(count>1?' is-duplicate':count===1?' is-done':isPending?' is-pending':'');
       const name=document.createElement('strong');
       const queueNumber=(turnIndex.get(String(player.id))??-1)+1;
-      name.textContent=(queueNumber>0?'#'+queueNumber+' ':'')+player.display_id+'（'+(player.selected_number??'?')+'號）';
+      name.textContent=(queueNumber>0?'#'+queueNumber+' ':'')+player.display_id;
       const status=document.createElement('small');
       status.textContent=count>1?'重複 '+count+' 次':count===1?'✓ 已完成':isPending?(pendingRollId===String(player.id)?'選擇事件對象':'待核准'):'未擲骰';
       item.append(name,status);
