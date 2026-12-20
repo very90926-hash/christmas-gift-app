@@ -1653,12 +1653,14 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       const angleStep=(Math.PI*2*3)/players.length;
       players.forEach((p,index)=>{
         const startAngle=(Math.PI*2*index/players.length)-Math.PI/2;
-        const icon=make('text',{
-          x:0,y:12,'text-anchor':'middle',class:'gift-moving-icon'
-        },svg);
-        icon.textContent='🎁';
+        const movingGift=giftByHolder.get(String(p.id));
+        const movingPhoto=movingGift?state.giftPhotoUrls[String(movingGift.gift_owner_player_id)]:null;
+        const icon=movingPhoto
+          ?make('image',{x:-28,y:-28,width:56,height:56,href:movingPhoto,preserveAspectRatio:'xMidYMid slice',class:'gift-moving-photo'},svg)
+          :make('text',{x:0,y:12,'text-anchor':'middle',class:'gift-moving-icon'},svg);
+        if(!movingPhoto)icon.textContent='🎁';
         const title=make('title',{},icon);
-        title.textContent='🎁 禮物從座位 '+(p.seat_order??index+1)+' 沿圓周大風吹三個座位';
+        title.textContent=(movingGift?.gift_owner_display_id||'🎁')+' 的禮物從座位 '+(p.seat_order??index+1)+' 沿圓周大風吹三個座位';
         animationTracks.push({
           element:icon,
           kind:'orbit',
@@ -1683,12 +1685,14 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
         }
         const path='M '+from.x+' '+from.y+' Q '+control.x+' '+control.y+' '+to.x+' '+to.y;
         make('path',{d:path,class:'gift-route-line'},svg);
-        const icon=make('text',{
-          x:0,y:12,'text-anchor':'middle',class:'gift-moving-icon'
-        },svg);
-        icon.textContent='🎁';
+        const movingGift=giftByHolder.get(String(movement.from));
+        const movingPhoto=movingGift?state.giftPhotoUrls[String(movingGift.gift_owner_player_id)]:null;
+        const icon=movingPhoto
+          ?make('image',{x:-28,y:-28,width:56,height:56,href:movingPhoto,preserveAspectRatio:'xMidYMid slice',class:'gift-moving-photo'},svg)
+          :make('text',{x:0,y:12,'text-anchor':'middle',class:'gift-moving-icon'},svg);
+        if(!movingPhoto)icon.textContent='🎁';
         const title=make('title',{},icon);
-        title.textContent='🎁 從座位 '+(players.find(p=>String(p.id)===movement.from)?.seat_order??'?')+' 傳送至座位 '+(players.find(p=>String(p.id)===movement.to)?.seat_order??'?');
+        title.textContent=(movingGift?.gift_owner_display_id||'🎁')+' 的禮物從座位 '+(players.find(p=>String(p.id)===movement.from)?.seat_order??'?')+' 傳送至座位 '+(players.find(p=>String(p.id)===movement.to)?.seat_order??'?');
         animationTracks.push({
           element:icon,
           kind:'quadratic',
