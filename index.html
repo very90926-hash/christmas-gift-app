@@ -1559,7 +1559,8 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       event:state.visualEvent?.id||null,
       players:players.map(p=>[p.id,p.display_id,p.seat_order]),
       gifts:gifts.map(g=>[g.gift_owner_player_id,g.current_holder_player_id])
-        .sort((a,b)=>String(a[0]).localeCompare(String(b[0])))
+        .sort((a,b)=>String(a[0]).localeCompare(String(b[0]))),
+      photos:players.map(p=>[p.id,p.gift_photo_path||null,state.giftPhotoUrls[String(p.id)]||null])
     });
     // Polling continues every 2.5s. Keep the existing SVG alive unless
     // the room, seating, gift ownership, or latest approved event changes.
@@ -1624,9 +1625,16 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       const held=giftByHolder.get(String(p.id));
       if(!held||animatedPlayers.has(String(p.id)))return;
       const pos=iconPos(p.id);
-      const icon=make('text',{x:pos.x,y:pos.y+12,'text-anchor':'middle',class:'gift-seat-icon'},svg);
-      icon.textContent='🎁';
-      const title=make('title',{},icon);
+      const photoUrl=state.giftPhotoUrls[String(held.gift_owner_player_id)];
+      let marker;
+      if(photoUrl){
+        marker=make('image',{x:pos.x-25,y:pos.y+giftOffset-25,width:50,height:50,href:photoUrl,preserveAspectRatio:'xMidYMid meet',class:'gift-seat-photo'},svg);
+        make('circle',{cx:pos.x,cy:pos.y+giftOffset,r:26,fill:'none',stroke:'#d8b76a','stroke-width':2},svg);
+      }else{
+        marker=make('text',{x:pos.x,y:pos.y+12,'text-anchor':'middle',class:'gift-seat-icon'},svg);
+        marker.textContent='🎁';
+      }
+      const title=make('title',{},marker);
       title.textContent=held.gift_owner_display_id+' 的禮物，目前由 '+p.display_id+' 持有';
     });
 
