@@ -1653,7 +1653,10 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
       const angleStep=(Math.PI*2*3)/players.length;
       players.forEach((p,index)=>{
         const startAngle=(Math.PI*2*index/players.length)-Math.PI/2;
-        const movingGift=giftByHolder.get(String(p.id));
+        const destination=players[(index+3)%players.length];
+        // Snapshot already contains post-exchange ownership. The gift that
+        // travelled from this seat is therefore now held by its destination.
+        const movingGift=giftByHolder.get(String(destination.id));
         const movingPhoto=movingGift?state.giftPhotoUrls[String(movingGift.gift_owner_player_id)]:null;
         const icon=movingPhoto
           ?make('image',{x:-28,y:-28,width:56,height:56,href:movingPhoto,preserveAspectRatio:'xMidYMid slice',class:'gift-moving-photo'},svg)
@@ -1685,7 +1688,9 @@ const eventNames={1:'左鄰交換',2:'右鄰交換',3:'指定交換',4:'全場�
         }
         const path='M '+from.x+' '+from.y+' Q '+control.x+' '+control.y+' '+to.x+' '+to.y;
         make('path',{d:path,class:'gift-route-line'},svg);
-        const movingGift=giftByHolder.get(String(movement.from));
+        // Ownership in the snapshot is already post-swap, so the gift
+        // travelling from -> to is now found at the destination holder.
+        const movingGift=giftByHolder.get(String(movement.to));
         const movingPhoto=movingGift?state.giftPhotoUrls[String(movingGift.gift_owner_player_id)]:null;
         const icon=movingPhoto
           ?make('image',{x:-28,y:-28,width:56,height:56,href:movingPhoto,preserveAspectRatio:'xMidYMid slice',class:'gift-moving-photo'},svg)
